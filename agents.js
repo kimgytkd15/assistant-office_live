@@ -21,17 +21,135 @@ export const AGENTS = [
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
 
-// 대화창 대사: 인사 → (현황은 statusOf로 실시간) → 도움말
-export const DIALOG = {
-  mail: { hello: '안녕하세요, 메일 담당 {name}예요.', hint: '확인할 메일은 제가 체크리스트로 보내 드릴게요.' },
-  calendar: { hello: '{name}예요. 오늘 일정은 제가 챙기고 있어요.', hint: '일정마다 1시간 전·10분 전·정각에 알려 드려요.' },
-  commute: { hello: '출퇴근 담당 {name}입니다!', hint: '출근 버튼을 누르면 근무시간을 기록해 둘게요.' },
-  tasks: { hello: '할 일 담당 {name}이에요.', hint: '급한 일부터 차례대로 정리해 드릴게요.' },
-  project: { hello: '프로젝트 담당 {name}입니다.', hint: '마감이 다가오면 제가 먼저 말씀드릴게요.' },
-  money: { hello: '살림 담당 {name}이에요.', hint: '고정지출 납부일 아침에 알려 드려요.' },
-  routine: { hello: '건강 담당 {name}! 오늘도 힘내요!', hint: '루틴 체크하고 운동 시간도 기록해 봐요.' },
-  notes: { hello: '기록 담당 {name}입니다.', hint: '떠오르는 생각은 바로 저한테 적어 주세요.' },
+// ================= 대화창 대사 =================
+// 비서마다 성격이 있는 인사(시간대별) + 실제 데이터로 만든 현황 + 무작위 잡담/팁.
+// 오늘 처음 부를 때만 자기소개를 하고, 다음부터는 바로 본론.
+const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+const cut = (t, n = 18) => (t.length > n ? t.slice(0, n) + '…' : t);
+const PERSONA = {
+  mail: {
+    intro: ['안녕하세요, 메일 담당 {name}예요.', '메일함 지킴이 {name}입니다.'],
+    time: { morning: ['좋은 아침이에요. 밤사이 온 메일부터 볼까요?', '아침 메일 정리 시간이에요!'], lunch: ['점심 전에 급한 메일만 훑어볼게요.'], afternoon: ['오후 메일도 꼼꼼히 보고 있어요.'], evening: ['퇴근 전에 답장할 건 없는지 볼까요?'], night: ['늦었어요. 메일은 내일 아침에 봐도 괜찮아요.'], weekend: ['주말이에요. 업무 메일은 잠시 쉬어도 돼요.'] },
+    chat: ['광고 메일은 제가 걸러서 보고 있어요.', '중요한 메일은 체크리스트로 보내 두면 안 잊어버려요.', '답장은 짧고 빠르게! 그게 제 신조예요.', '메일함이 깨끗하면 마음도 가벼워요.'],
+  },
+  calendar: {
+    intro: ['일정 담당 {name}예요. 시간은 제가 챙길게요.', '{name}입니다. 오늘 하루 시간표를 맡고 있어요.'],
+    time: { morning: ['오늘 하루 흐름을 미리 그려 볼까요?'], lunch: ['점심시간이에요. 오후 일정 전에 잠깐 쉬세요.'], afternoon: ['오후 일정, 늦지 않게 알려 드릴게요.'], evening: ['내일 일정도 미리 확인해 두면 편해요.'], night: ['오늘 일정은 다 끝났어요. 푹 쉬세요.'], weekend: ['주말 약속도 잊지 않게 챙겨 둘게요.'] },
+    chat: ['일정 1시간 전, 10분 전, 정각에 알려 드려요.', '일정 사이에 10분씩 여유를 두면 덜 지쳐요.', '알림 시점은 일정마다 바꿀 수 있어요.', '시간 약속은 신뢰의 시작이죠.'],
+  },
+  commute: {
+    intro: ['출퇴근 담당 {name}입니다!', '{name}예요! 출근부터 퇴근까지 함께해요.'],
+    time: { morning: ['출근길 조심하세요! 준비물은 다 챙기셨죠?', '오늘도 힘차게 출발해 봐요!'], lunch: ['점심 맛있게 드세요! 오후도 파이팅!'], afternoon: ['조금만 더 힘내면 퇴근이에요!'], evening: ['퇴근 시간이 다가와요. 오늘도 수고 많으셨어요!'], night: ['너무 늦게까지 일하지 마세요.'], weekend: ['주말이니까 출근 걱정은 접어 두세요!'] },
+    chat: ['비 소식이 있으면 우산 챙기라고 말씀드릴게요.', '집·회사 주소를 넣어 두면 길 안내도 해 드려요.', '출근 버튼만 누르면 근무시간은 제가 계산해요.', '퇴근 30분 전에 정리 알림 보내 드릴게요.'],
+  },
+  tasks: {
+    intro: ['할 일 담당 {name}이에요.', '{name}입니다. 해야 할 일은 저한테 맡겨 주세요.'],
+    time: { morning: ['오늘 할 일, 중요한 것부터 하나씩 해치워요!'], lunch: ['오전에 꽤 많이 하셨어요. 잠깐 쉬어 가요.'], afternoon: ['오후 집중 시간! 하나만 더 끝내 볼까요?'], evening: ['못 끝낸 일은 내일로 넘겨도 괜찮아요.'], night: ['오늘 목록은 내일의 내가 처리할 거예요.'], weekend: ['주말엔 미뤄 둔 작은 일 하나만 해도 충분해요.'] },
+    chat: ['완료 체크할 때마다 제가 박수 쳐 드려요.', '큰 일은 잘게 쪼개면 시작이 쉬워져요.', '마감이 있는 일은 마감일을 꼭 적어 주세요.', '확인만 하면 되는 일은 "확인해 줄 일"로 나눠 두세요.'],
+  },
+  project: {
+    intro: ['프로젝트 담당 {name}입니다.', '{name}예요. 큰 그림은 제가 볼게요.'],
+    time: { morning: ['오늘 프로젝트에서 딱 하나만 전진해 봐요.'], lunch: ['점심 먹고 진행률 한 칸 올려 볼까요?'], afternoon: ['오후엔 막힌 부분 하나를 풀어 봐요.'], evening: ['내일 할 다음 행동만 적어 두고 퇴근해요.'], night: ['프로젝트도 쉬어야 잘 굴러가요.'], weekend: ['주말엔 아이디어만 메모해 둬도 충분해요.'] },
+    chat: ['다음 행동을 적어 두면 바로 체크리스트로 보낼 수 있어요.', '진행률은 10%씩만 올려도 충분해요.', '마감 3일 전부터 배지로 알려 드려요.', '완벽보다 완성이 먼저예요.'],
+  },
+  money: {
+    intro: ['살림 담당 {name}이에요.', '{name}입니다. 지갑은 제가 지켜요.'],
+    time: { morning: ['오늘 쓸 돈, 미리 정해 두면 덜 쓰게 돼요.'], lunch: ['점심값도 기록해 두면 한 달이 보여요.'], afternoon: ['오후 커피는… 오늘 몇 잔째예요?'], evening: ['오늘 지출, 잊기 전에 적어 둘까요?'], night: ['늦은 밤 쇼핑은 장바구니에만 담아 둬요.'], weekend: ['주말엔 지출이 늘기 쉬워요. 조심조심!'] },
+    chat: ['고정지출은 납부일 아침에 알려 드려요.', '장보기 목록을 만들면 충동구매가 줄어요.', '작은 지출이 모여 큰돈이 돼요.', '이번 달 목표 지출을 정해 보는 건 어때요?'],
+  },
+  routine: {
+    intro: ['건강 담당 {name}! 오늘도 힘내요!', '{name}예요! 몸과 마음은 제가 챙길게요!'],
+    time: { morning: ['물 한 잔으로 하루를 시작해요!', '아침 스트레칭 어때요? 기분이 달라져요!'], lunch: ['점심 먹고 10분만 걸어 볼까요?'], afternoon: ['어깨 한번 쭉 펴요! 자세가 중요해요!'], evening: ['오늘 운동은 하셨어요? 10분이라도 좋아요!'], night: ['잘 자는 것도 건강 루틴이에요. 굿나잇!'], weekend: ['주말엔 몸을 조금 더 움직여 봐요!'] },
+    chat: ['운동·공부 시간은 +10분 버튼으로 쉽게 기록해요.', '루틴은 매일 아침 새로 시작돼요.', '한 시간마다 일어나서 기지개 켜요!', '꾸준함이 최고의 비법이에요!'],
+  },
+  notes: {
+    intro: ['기록 담당 {name}입니다.', '{name}예요. 생각은 흘러가기 전에 붙잡아요.'],
+    time: { morning: ['오늘 떠오르는 생각, 저한테 먼저 들려주세요.'], lunch: ['점심 대화에서 좋은 아이디어 나왔어요?'], afternoon: ['회의 내용은 끝나자마자 적어 두면 좋아요.'], evening: ['오늘 하루를 세 줄로 남겨 볼까요?'], night: ['잠들기 전 떠오른 생각도 놓치지 마세요.'], weekend: ['주말의 생각이 월요일을 바꾸기도 해요.'] },
+    chat: ['메모를 할 일로 바로 바꿀 수 있어요.', '짧게라도 적어 두면 나중에 큰 도움이 돼요.', '기록은 미래의 나에게 보내는 편지예요.', '좋은 아이디어는 샤워할 때 온다더라고요.'],
+  },
 };
+function timeSlot() {
+  const d = new Date(), h = d.getHours();
+  if (d.getDay() === 0 || d.getDay() === 6) return Math.random() < 0.6 ? 'weekend' : h < 11 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  return h < 6 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'lunch' : h < 18 ? 'afternoon' : h < 22 ? 'evening' : 'night';
+}
+// 실제 데이터로 만든 현황 대사 (1~2줄)
+const FACTS = {
+  mail: () => {
+    const m = state.mails;
+    if (!m.length) return [pickOne(['안 읽은 메일이 없어요. 메일함이 반짝반짝해요!', '새 메일 없음! 오늘은 조용하네요.'])];
+    const top = m[0];
+    return [`안 읽은 메일이 ${m.length}통 있어요.`, `제일 최근 건 ${cut(top.from || '누군가', 10)}님이 보낸 '${cut(top.subject || '제목 없음')}'이에요.`];
+  },
+  calendar: () => {
+    const up = upcoming(), all = state.events;
+    if (!all.length) return ['오늘은 잡힌 일정이 없어요. 하고 싶은 일에 집중해 봐요.'];
+    if (!up.length) return [`오늘 일정 ${all.length}건이 모두 끝났어요. 수고하셨어요!`];
+    const n = up[0], m = Math.round((n.start - Date.now()) / 60000);
+    const when = m <= 0 ? '지금 진행 중이에요' : m < 60 ? `${m}분 뒤에 시작해요` : `${hhmm(n.start)}에 시작해요`;
+    return [`다음 일정은 '${cut(n.title)}', ${when}.`, ...(up.length > 1 ? [`그 뒤로도 ${up.length - 1}건이 더 있어요.`] : [])];
+  },
+  commute: () => {
+    const l = todayLog(), s = S();
+    if (l.out) return [`오늘은 ${hhmm(l.in)}에 출근해서 ${hhmm(l.out)}에 퇴근하셨어요.`];
+    if (l.in) {
+      const [eh, em] = s.workEnd.split(':').map(Number); const end = new Date(); end.setHours(eh, em, 0, 0);
+      const left = Math.round((end - Date.now()) / 60000);
+      return [`${hhmm(l.in)}에 출근하셨어요.`, left > 0 ? `퇴근까지 ${Math.floor(left / 60)}시간 ${left % 60}분 남았어요.` : '퇴근 시간이 지났어요! 퇴근 버튼 잊지 마세요.'];
+    }
+    if (!s.workdays.includes(new Date().getDay())) return [pickOne(['오늘은 쉬는 날이에요. 출퇴근 기록도 쉬어 가요!', '근무일이 아니에요. 푹 쉬고 재충전해요!'])];
+    const left = state.data.commute.prep.filter((p) => !state.data.commute.prepDone.checked.includes(p));
+    return [left.length ? `아직 출근 전이에요. 챙길 것: ${cut(left.slice(0, 3).join(', '), 24)}.` : '준비물은 다 챙기셨네요! 출근하면 버튼만 눌러 주세요.'];
+  },
+  tasks: () => {
+    const o = openItems();
+    if (!o.length) return [pickOne(['남은 일이 하나도 없어요! 대단해요!', '체크리스트 클리어! 오늘은 여유를 즐기세요.'])];
+    const od = o.filter(isOverdue), today = o.filter((i) => i.due === ymd());
+    const out = [`남은 일은 모두 ${o.length}건이에요.`];
+    if (od.length) out.push(`'${cut(od[0].title)}'은 마감이 지났어요. 이것부터 봐요.`);
+    else if (today.length) out.push(`오늘 마감은 '${cut(today[0].title)}'이에요.`);
+    else out.push(`다음으로는 '${cut([...o].sort(sortItems)[0].title)}' 어때요?`);
+    return out;
+  },
+  project: () => {
+    const p = state.data.projects.filter((x) => x.progress < 100);
+    if (!p.length) return [state.data.projects.length ? '진행 중인 프로젝트는 모두 끝났어요. 멋져요!' : '아직 등록된 프로젝트가 없어요. 하나 시작해 볼까요?'];
+    const near = [...p].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))[0];
+    const d = near.due ? daysLeft(near.due) : null;
+    return [`'${cut(near.name)}' 진행률은 ${near.progress}%예요.`, d === null ? (near.next ? `다음 행동은 '${cut(near.next)}'이에요.` : '다음 행동을 하나 적어 볼까요?') : d < 0 ? `마감이 ${-d}일 지났어요. 일정을 다시 잡아 봐요.` : `마감까지 ${d}일 남았어요.`];
+  },
+  money: () => {
+    const t = monthTotal(), m = state.data.money;
+    const out = [`이번 달 지출은 ${won(t)}이에요.`];
+    const today = new Date().getDate();
+    const next = [...m.fixed].map((f) => ({ ...f, gap: (Number(f.day) - today + 31) % 31 })).sort((a, b) => a.gap - b.gap)[0];
+    if (next) out.push(next.gap === 0 ? `오늘은 '${cut(next.name, 10)}' 납부일이에요!` : `다음 고정지출은 ${next.gap}일 뒤 '${cut(next.name, 10)}'예요.`);
+    else if (m.shopping.some((s) => !s.done)) out.push(`장보기 목록에 ${m.shopping.filter((s) => !s.done).length}개 남아 있어요.`);
+    return out;
+  },
+  routine: () => {
+    const r = state.data.routines, left = r.list.filter((x) => !r.checked.includes(x)), h = state.data.health.log[ymd()] || {};
+    const out = [left.length ? `오늘 루틴 ${r.checked.length}/${r.list.length}! '${cut(left[0], 12)}' 남았어요.` : '오늘 루틴 전부 완료! 최고예요!'];
+    if (h.exercise || h.study) out.push(`운동 ${h.exercise || 0}분, 공부 ${h.study || 0}분 기록했어요.`);
+    return out;
+  },
+  notes: () => {
+    const n = state.data.notes;
+    if (!n.length) return ['아직 메모가 없어요. 첫 메모를 남겨 볼까요?'];
+    return [`메모 ${n.length}개를 보관하고 있어요.`, `최근 메모는 '${cut(n[n.length - 1].text.split('\n')[0], 16)}'이에요.`];
+  },
+};
+const introduced = new Set(); // 오늘 이미 자기소개한 비서
+export function dialogueFor(a, name) {
+  const P = PERSONA[a.id], key = a.id + ymd();
+  const first = !introduced.has(key); introduced.add(key);
+  const lines = [];
+  if (first) lines.push(pickOne(P.intro).replace('{name}', name));
+  lines.push(pickOne(P.time[timeSlot()] || P.time.afternoon));
+  lines.push(...FACTS[a.id]());
+  lines.push(pickOne(P.chat));
+  return lines;
+}
 // 사무실 안은 항상 캐릭터. 정보창·현황 카드는 사용자가 올린 직원 사진(기기에만 저장)이 있으면 사진, 없으면 캐릭터 초상.
 export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name, photo: state.data.agentProfiles[a.id]?.photo || '', cutout: state.data.agentProfiles[a.id]?.cutout || '' });
 

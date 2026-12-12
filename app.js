@@ -1,6 +1,6 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
 import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, state, ctx, load, save, adopt, resizePhoto } from './core.js';
-import { AGENTS, agentById, profile, avatarHTML, statusOf, badgeOf, RENDER, isOverdue, sortItems, DIALOG } from './agents.js';
+import { AGENTS, agentById, profile, avatarHTML, statusOf, badgeOf, RENDER, isOverdue, sortItems, dialogueFor } from './agents.js';
 import { portraitURL } from './critter.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
@@ -90,10 +90,10 @@ function buildDialog() {
   };
 }
 function showDialog(id) {
-  const a = agentById(id), p = profile(a), d = DIALOG[id];
+  const a = agentById(id), p = profile(a);
   closeAgent();
   dlg.id = id; dlg.i = 0;
-  dlg.lines = [d.hello.replace('{name}', p.name), `지금 상황은요… ${statusOf(id)}`, d.hint];
+  dlg.lines = dialogueFor(a, p.name);
   const el = $('#vn'); el.hidden = false;
   const img = $('.vn-portrait', el);
   img.classList.toggle('critter', !p.cutout);
