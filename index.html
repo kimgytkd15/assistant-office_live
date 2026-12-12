@@ -38,18 +38,6 @@
 
   <!-- 앱 -->
   <section id="app" class="app" hidden>
-    <header class="topbar">
-      <div class="brand"><img src="icons/icon-192.png" alt="" /> 비서실</div>
-      <div class="today" id="today"></div>
-      <div class="user">
-        <button class="btn btn-small btn-ghost btn-install" hidden title="앱 설치">📲</button>
-        <img id="user-pic" class="avatar" alt="" hidden />
-        <span id="user-name" class="hide-sm"></span>
-        <button id="btn-settings" class="btn btn-small btn-ghost" title="설정">⚙️</button>
-        <button id="btn-logout" class="btn btn-small btn-ghost" title="로그아웃">⎋</button>
-      </div>
-    </header>
-
     <main class="layout">
       <section class="office-wrap view-office">
         <div class="office" id="office" aria-label="사무실"></div>
@@ -92,9 +80,10 @@
     </main>
 
     <nav class="bottom-nav">
-      <button data-view="office" class="active"><span>🏢</span>사무실</button>
-      <button data-view="list"><span>☑️<i id="nav-badge"></i></span>체크리스트</button>
-      <button data-view="settings"><span>⚙️</span>설정</button>
+      <button data-view="office" class="active" title="사무실" aria-label="사무실"><span>🏢</span></button>
+      <button data-view="list" title="체크리스트" aria-label="체크리스트"><span>☑️<i id="nav-badge"></i></span></button>
+      <button data-view="settings" title="설정" aria-label="설정"><span>⚙️</span></button>
+      <button id="btn-logout" title="로그아웃" aria-label="로그아웃"><span>🚪</span></button>
     </nav>
   </section>
 

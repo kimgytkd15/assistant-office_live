@@ -264,7 +264,12 @@ $('#btn-clear-done').onclick = () => {
 function openSettings() {
   const s = { ...DEFAULT_SETTINGS, ...state.data.settings };
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const u = state.user || {};
   $('#settings-body').innerHTML = `
+    <h4>계정</h4>
+    <div class="account">${u.picture ? `<img class="avatar" src="${esc(u.picture)}" alt="" />` : `<span class="avatar avatar-txt">${esc((u.name || u.email || '데모')[0])}</span>`}
+      <div class="grow"><b>${esc(state.mode === 'demo' ? '데모 모드' : (u.name || ''))}</b><div class="muted">${esc(state.mode === 'demo' ? '로그인하지 않고 둘러보는 중' : (u.email || ''))}</div></div>
+      ${installEvt ? '<button class="btn btn-small" id="st-install">📲 앱 설치</button>' : ''}</div>
     <h4>알림</h4>
     ${state.mode === 'google' ? `
     <div class="say">${pushOn ? '📲 이 기기로 <b>폰 푸시</b>를 받고 있어요. 앱을 닫아도 서버가 캘린더를 확인해 알려 드려요.'
@@ -294,6 +299,7 @@ function openSettings() {
   const offs = new Set(s.alarmOffsets), wds = new Set(s.workdays);
   $$('[data-off]', $('#settings-body')).forEach((b) => b.onclick = () => { const o = +b.dataset.off; offs.has(o) ? offs.delete(o) : offs.add(o); b.classList.toggle('on'); });
   $$('[data-wd]', $('#settings-body')).forEach((b) => b.onclick = () => { const o = +b.dataset.wd; wds.has(o) ? wds.delete(o) : wds.add(o); b.classList.toggle('on'); });
+  const ins = $('#st-install'); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; openSettings(); };
   $('#st-save').onclick = () => {
     state.data.settings = { ...s, alarmOffsets: [...offs].sort((a, b) => b - a), workdays: [...wds].sort(),
       briefing: $('#st-briefing').value || s.briefing, workStart: $('#st-start').value || s.workStart, workEnd: $('#st-end').value || s.workEnd,
@@ -316,7 +322,6 @@ function openSettings() {
   };
   if (!$('#settings').open) $('#settings').showModal(); // 저장 후 다시 그릴 때 이미 열려 있으면 그대로
 }
-$('#btn-settings').onclick = openSettings;
 $('#settings-close').onclick = () => $('#settings').close();
 
 // ================= 알림 =================
@@ -423,16 +428,13 @@ function showView(v) {
   document.body.dataset.view = v;
   $$('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
 }
-$$('.bottom-nav button').forEach((b) => b.onclick = () => (b.dataset.view === 'settings' ? openSettings() : showView(b.dataset.view)));
+$$('.bottom-nav button[data-view]').forEach((b) => b.onclick = () => (b.dataset.view === 'settings' ? openSettings() : showView(b.dataset.view)));
 
 // ================= 시작 =================
 let started = false;
 function startApp() {
   if (started) return; started = true;
   $('#login').hidden = true; $('#app').hidden = false; showView('office');
-  $('#today').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
-  $('#user-name').textContent = state.mode === 'demo' ? '데모' : (state.user.name || state.user.email);
-  if (state.user?.picture) { $('#user-pic').src = state.user.picture; $('#user-pic').hidden = false; }
   buildOffice(); renderList(); refresh();  setInterval(refresh, 30000); setInterval(checkAlarms, 20000); setTimeout(checkAlarms, 1500);
   const h = new Date().getHours();
   setTimeout(() => say('tasks', h < 12 ? '좋은 아침이에요! ☀️' : h < 18 ? '오후도 힘내세요!' : '오늘 하루 수고 많으셨어요'), 600);
@@ -486,6 +488,7 @@ async function resumeSession() {
 
 $('#btn-demo').onclick = () => { state.mode = 'demo'; state.user = null; load(); loadDemo(); startApp(); };
 $('#btn-logout').onclick = async () => {
+  if (!confirm('로그아웃 하시겠습니까?')) return;
   if (state.mode === 'google') { await cloud.flush(); await cloud.signOut(); }
   location.reload();
 };

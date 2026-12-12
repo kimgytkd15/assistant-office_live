@@ -200,7 +200,7 @@ function drawObj(g, o, now) {
     case 'bigdesk': R(0, 2, 48, 11, '#8c6644'); R(0, 2, 48, 9, '#a87a52'); R(18, 0, 12, 5, C.monitor); R(19, 1, 10, 3, C.screen); R(36, 4, 4, 3, '#f5f0e6'); break;
     case 'table': g.fillStyle = '#6d4d33'; g.fillRect(x + 4, y + 6, w - 8, h - 10); g.fillStyle = '#8a6444'; g.fillRect(x + 4, y + 4, w - 8, h - 12);
       g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 10, y + 10, w - 20, 4); break;
-    case 'screen': R(0, 4, 64, 10, '#2c3038'); R(2, 5, 60, 8, '#3d6ea8'); g.fillStyle = '#fff'; g.font = `${7 * p / 2}px sans-serif`; g.textAlign = 'center'; g.fillText('TODAY', x + w / 2, y + 22); break;
+    case 'screen': R(0, 3, w / p, 12, '#2c3038'); R(1, 4, w / p - 2, 10, '#3d6ea8'); g.fillStyle = '#fff'; g.font = `bold ${Math.round(T * .42)}px sans-serif`; g.textAlign = 'center'; g.fillText(new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }), x + w / 2, y + 22); break;   // 회의실 화면 = 오늘 날짜
     case 'counter': R(0, 2, o.w * 16, 12, '#a7a9ae'); R(0, 2, o.w * 16, 3, '#e8e9ec'); break;
     case 'coffee': R(3, 0, 10, 12, '#40434c'); R(5, 3, 6, 3, '#c9cdd6'); R(6, 9, 4, 3, '#fff'); break;
     case 'fridge': case 'fridge2': R(2, -6, 12, 20, '#e9edf1'); R(2, -6, 12, 2, '#cfd5db'); R(11, -2, 1, 6, '#9aa3ad'); if (o.kind === 'fridge2') { R(4, -2, 8, 10, 'rgba(160,210,240,.6)'); R(5, 0, 2, 2, '#f4a'); R(8, 3, 2, 2, '#fd6'); } break;
