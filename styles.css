@@ -308,3 +308,6 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; transition: opacity .2s, transform .2s; }
 .notice.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .notice.hide { opacity: 0; transition: opacity .45s ease; }
+
+/* 로그아웃 아이콘(문 밖으로 나가는 화살표) */
+.bottom-nav .ico { width: 21px; height: 21px; display: block; color: var(--text); }

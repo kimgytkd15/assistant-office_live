@@ -33,16 +33,17 @@ vWall(22, 0, 9); hWall(9, 22, 34, 2); vWall(34, 0, 9); door(27, 9); door(28, 9);
 hWall(9, 34, 39); door(36, 9);
 // 자료실(프린터)
 fillF(33, 12, 38, 16, 'carpetGray'); hWall(11, 32, 39); vWall(32, 11, 17); hWall(17, 32, 39); door(32, 13); door(32, 14);
-// 로비·고객 대기실
-fillF(1, 18, 11, 26, 'lobby'); hWall(17, 0, 12); vWall(12, 17, 27); door(6, 17); door(7, 17); door(12, 21); door(12, 22);
+// 회의실 1·2 (예전 고객 대기실을 둘로 나눔)
+fillF(1, 18, 11, 21, 'meeting'); fillF(1, 23, 11, 26, 'meeting');
+hWall(17, 0, 12); vWall(12, 18, 26, 2); hWall(22, 1, 11, 2); door(12, 20); door(12, 24);   // 유리벽
 // 휴게실
 fillF(31, 19, 38, 26, 'carpetGray'); hWall(18, 30, 39); vWall(30, 18, 27); door(30, 22); door(30, 23);
 // 업무 구역 카펫(부서별 책상 섬) + 정원
 fillF(14, 10, 18, 15, 'carpetPurple'); fillF(20, 10, 24, 15, 'carpetPurple'); fillF(26, 11, 30, 15, 'carpetPurple');
 fillF(14, 19, 18, 24, 'carpetPurple'); fillF(20, 19, 24, 24, 'carpetPurple');
 fillF(1, 9, 5, 15, 'garden');
-// 정문
-door(5, 27); door(6, 27);
+// 정문(아래쪽 복도)
+door(15, 27); door(16, 27);
 
 // ---------- 가구 (x,y,w,h 타일 / block 여부 / 그리는 함수) ----------
 const objs = [];
@@ -64,7 +65,7 @@ function island(x, y, topIds, botIds) {
 }
 island(15, 12, ['mail', 'calendar', 'alerts'], [null, null, null]);                   // 비서실
 island(21, 12, ['tasks', 'project', 'minutes'], ['commute', 'route', null]);         // 업무팀
-island(27, 12, ['routine', 'fitness', 'study'], ['notes', null, null]);              // 복지팀 · 기록
+island(27, 12, ['routine', 'fitness', 'study'], ['notes', 'contacts', null]);        // 복지팀 · 기록·대외
 island(15, 21, ['money', 'bills', 'shopping'], [null, null, null]);                  // 총무팀
 island(21, 21, [], []);                                                             // 빈 자리(손님·확장용)
 // 비서실장실
@@ -84,10 +85,12 @@ put('cafetable', 19, 4); put('cafetable', 21, 4); put('plant', 21, 1);
 put('counter', 8, 1, 4, 1); put('sink', 9, 1, 1, 1, false); put('microwave', 11, 1, 1, 1, false); put('fridge', 13, 1); put('water', 8, 5); put('snack', 12, 5);
 // 화장실
 put('stall', 1, 1); put('stall', 2, 1); put('stall', 3, 1); put('basin', 5, 1); put('basin', 6, 1); put('plant', 6, 5);
-// 로비·고객 대기실
-put('reception', 5, 21, 3, 1); put('chair', 6, 20, 1, 1, false); SEATS.contacts = [6, 20, 'down'];
-put('sofa_v', 1, 19, 1, 3); put('sofa_v', 1, 23, 1, 3); put('lowtable', 3, 20, 1, 1); put('lowtable', 3, 24, 1, 1);
-put('plant', 10, 18); put('plant', 1, 26); put('plant', 10, 26); put('logo', 5, 17, 3, 1, false); put('rug', 4, 24, 4, 2, false, { color: '#d9c7a8' });
+// 회의실 1·2: 6인 테이블
+for (const y0 of [18, 23]) {
+  put('table', 3, y0 + 1, 6, 2);
+  for (let i = 0; i < 6; i++) { put('chair', 3 + i, y0, 1, 1, false); put('chair', 3 + i, y0 + 3, 1, 1, false, { back: true }); }
+  put('plant', 1, y0); put('plant', 11, y0 + 3);
+}
 // 휴게실
 put('sofa_h', 32, 20, 3, 1); put('sofa_h', 32, 25, 3, 1); put('lowtable', 33, 22, 1, 2); put('tv', 36, 19, 2, 1);
 put('beanbag', 37, 22, 1, 1, true, { color: '#5aa0e0' }); put('beanbag', 37, 24, 1, 1, true, { color: '#f08ab4' }); put('plant', 31, 19); put('plant', 38, 26);
@@ -95,7 +98,7 @@ put('rug', 31, 21, 5, 3, false, { color: '#9aa4ae' });
 // 자료실
 put('shelf', 33, 12, 2, 1); put('shelf', 36, 12, 2, 1); put('printer', 34, 15); put('printer', 37, 15); put('plant', 38, 16);
 // 업무 구역 소품
-put('plant', 13, 9); put('plant', 19, 9); put('plant', 25, 10); put('plant', 31, 11); put('plant', 13, 25); put('plant', 25, 25);
+put('plant', 13, 9); put('plant', 19, 9); put('plant', 25, 10); put('plant', 31, 11); put('plant', 13, 26); put('plant', 25, 25);
 put('whiteboard', 19, 17, 2, 1); put('water', 29, 17); put('shelf', 26, 17, 2, 1);
 // 정원
 put('pond', 2, 11, 3, 2); put('bench', 1, 14, 2, 1); put('plant', 4, 9); put('plant', 1, 9); put('plant', 5, 14);
@@ -109,7 +112,7 @@ const BREAK = [
   [34, 14, 'up', '🖨️'], [37, 14, 'up', '📁'], [33, 13, 'up', '📚'],
   [3, 13, 'down', '🌿'], [2, 15, 'up', '🌳'], [20, 18, 'up', '🗒️'], [29, 18, 'up', '💧'],
 ];
-const ENTRANCE = [6, 25, 'down'];
+const ENTRANCE = [15, 26, 'up'];
 
 const walkable = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && !wall[y][x] && !blocked.has(K(x, y));
 function bfs(from, to) {
@@ -253,9 +256,9 @@ function paintStatic(g) {
   for (const x of [5, 6]) { g.fillStyle = 'rgba(170,215,240,.7)'; g.fillRect(x * T, (H - 1) * T + 4, T, T - 8); g.fillStyle = C.glassFrame; g.fillRect(x * T, (H - 1) * T + 2, T, 3); }
   // 방 이름
   const label = (t, x, y) => { g.font = 'bold 12px "Noto Sans KR", sans-serif'; const tw = g.measureText(t).width + 14; g.fillStyle = 'rgba(40,36,52,.55)'; g.beginPath(); g.roundRect(x * T - tw / 2, y * T - 10, tw, 20, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x * T, y * T); };
-  label('화장실', 4, 6.5); label('탕비실', 11, 6.5); label('카페', 18.5, 6.5); label('회의실', 28, 8.5); label('비서실장실', 37, 8.5);
-  label('자료실', 35.5, 16.5); label('고객 대기실', 6.5, 25.6); label('휴게실', 34.5, 26.4); label('정원', 3, 16.5);
-  label('비서실', 16.5, 10.2); label('업무팀', 22.5, 10.2); label('총무팀', 16.5, 19.2); label('복지팀 · 기록', 28.5, 10.6);
+  label('화장실', 4, 6.5); label('탕비실', 11, 6.5); label('카페', 18.5, 6.5); label('대회의실', 28, 8.5); label('비서실장실', 37, 8.5);
+  label('자료실', 35.5, 16.5); label('회의실 1', 10, 19.9); label('회의실 2', 10, 24.9); label('휴게실', 34.5, 26.4); label('정원', 3, 16.5);
+  label('비서실', 16.5, 10.2); label('업무팀', 22.5, 10.2); label('총무팀', 16.5, 19.2); label('복지팀 · 기록·대외', 28.5, 10.6);
 }
 
 // ================== 오피스 생성 ==================
@@ -307,16 +310,24 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     if (scene || ac.scene) return;
     if (!force && now - ac.lastPlan < 5000) return;
     ac.lastPlan = now; ac.mood = moodOf(ac.a.id); ac.badge = badgeOf(ac.a.id);
-    const place = placeOf(ac.a.id);
+    let place = placeOf(ac.a.id);
     const atGoal = (t) => !ac.path.length && Math.round(ac.x) === t[0] && Math.round(ac.y) === t[1];
+    // 한가한 직원도 대부분 자리에서 일함: 자리 2~5분 → 가끔 휴식 20~40초
     if (place === 'break') {
-      if (ac.mode === 'break' && now < ac.until) return;
-      const free = BREAK.filter((b) => !taken.has(K(b[0], b[1])));
-      const b = pick(free.length ? free : BREAK); reserve(ac, b);
-      ac.mode = 'walk'; ac.icon = null;
-      if (!goTo(ac, b, b[2], () => { ac.mode = 'break'; ac.icon = b[3]; ac.until = now + rand(9000, 20000); })) ac.mode = 'break';
-      return;
-    }
+      if (ac.mode === 'break') {
+        if (!ac.until) ac.until = now + rand(20000, 40000);
+        if (now < ac.until) return;
+        ac.until = 0; ac.breakTrip = false; ac.deskUntil = now + rand(120000, 300000); place = 'desk';
+      } else if (ac.breakTrip) return;                                   // 휴식 장소로 가는 중
+      else if (now < (ac.deskUntil ??= now + rand(15000, 240000))) place = 'desk';
+      else {
+        const free = BREAK.filter((b) => !taken.has(K(b[0], b[1])));
+        const b = pick(free.length ? free : BREAK); reserve(ac, b);
+        ac.mode = 'walk'; ac.icon = null; ac.breakTrip = true; ac.until = 0;
+        if (!goTo(ac, b, b[2], () => { ac.mode = 'break'; ac.icon = b[3]; })) ac.mode = 'break';
+        return;
+      }
+    } else ac.breakTrip = false;
     const target = place === 'meeting' ? MEET[ac.i % MEET.length] : place === 'entrance' ? ENTRANCE : ac.seat;
     if (atGoal(target)) { ac.mode = place === 'entrance' ? 'stand' : 'sit'; ac.dir = target[2]; ac.icon = null; return; }
     if (ac.goal && ac.goal.tile === target && ac.path.length) return;

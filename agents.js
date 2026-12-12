@@ -389,10 +389,9 @@ export function moodOf(id) {
     default: return 'idle';
   }
 }
-// place: 'desk' | 'meeting' | 'reception' | 'entrance' | 'chiefroom' | 'break'
+// place: 'desk' | 'meeting' | 'entrance' | 'chiefroom' | 'break'
 export function placeOf(id) {
   if (id === 'chief') return 'chiefroom';
-  if (id === 'contacts') return 'reception';
   if ((id === 'calendar' || id === 'minutes')) { const n = upcoming().find((e) => !e.allDay); if (n && minsTo(n.start) <= 45) return 'meeting'; }
   if (id === 'commute' && BADGE.commute()) return 'entrance';
   return moodOf(id) === 'idle' ? 'break' : 'desk';
