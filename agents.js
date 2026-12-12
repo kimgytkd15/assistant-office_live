@@ -551,20 +551,27 @@ export const RENDER = {
     const m = state.mails;
     el.innerHTML = `
       <div class="say">${demoNote()}${state.mailError ? esc(state.mailError) : !state.mailsLoaded ? '메일함을 확인하고 있어요…'
-        : m.length ? `최근 3일간 안 읽은 메일이 <b>${m.length}통</b> 있어요. 처리할 건 체크리스트로 보내 드릴게요.` : '안 읽은 메일이 없어요. 깔끔하네요!'}</div>
+        : m.length ? `최근 3일간 안 읽은 메일이 <b>${m.length}통</b> 있어요. 읽은 건 <b>확인</b>, 답장·처리가 필요하면 <b>할 일로</b> 서연에게 넘겨 주세요.` : '안 읽은 메일이 없어요. 깔끔하네요!'}</div>
       <h4>안 읽은 메일</h4>
       <ul class="row-list">${m.map((x, i) => `
         <li><div class="main"><div class="t">${esc(x.subject || '(제목 없음)')}</div><div class="s">${esc(x.from)} · ${esc(x.snippet)}</div></div>
-        <button class="btn btn-small" data-i="${i}">＋확인</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+        <div class="inline"><button class="btn btn-small btn-ghost" data-ok="${i}">확인</button><button class="btn btn-small" data-todo="${i}">할 일로</button></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>
       <div class="inline"><button class="btn btn-small" data-act="refresh">새로고침</button>
       <a class="btn btn-small btn-ghost" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail 열기</a></div>`;
-    $$('[data-i]', el).forEach((b) => b.onclick = () => {
-      const x = m[+b.dataset.i];
-      // 확인한 메일은 기억해 두고 목록에서 뺌 → 체크리스트로만 남음
-      if (x.id) { state.data.mailHandled = { ...(state.data.mailHandled || {}), [x.id]: Date.now() }; }
+    // 처리한 메일은 기억해 두고 하나 목록에서 뺌 (Gmail 쪽 읽음 처리는 권한상 못 함)
+    const done = (x) => {
+      if (x.id) state.data.mailHandled = { ...(state.data.mailHandled || {}), [x.id]: Date.now() };
       state.mails = state.mails.filter((y) => y !== x);
-      ctx.addItem({ type: 'review', title: `메일 확인: ${x.subject || '(제목 없음)'}`, note: x.from, source: 'mail', link: x.link });
-      ctx.say('mail', '체크리스트에 넣어 뒀어요!');
+    };
+    // 확인: 읽었으니 목록에서만 빼기. 체크리스트에는 안 넣음 → 서연 업무와 겹치지 않게
+    $$('[data-ok]', el).forEach((b) => b.onclick = () => {
+      done(m[+b.dataset.ok]); save(); ctx.refresh(); ctx.rerenderPanel(); ctx.say('mail', '확인했어요.');
+    });
+    // 할 일로: 답장·처리가 필요한 메일만 서연의 할 일로 넘김
+    $$('[data-todo]', el).forEach((b) => b.onclick = () => {
+      const x = m[+b.dataset.todo]; done(x);
+      ctx.addItem({ type: 'todo', title: `메일 처리: ${x.subject || '(제목 없음)'}`, note: x.from, source: 'mail', link: x.link });
+      ctx.say('mail', '서연에게 할 일로 넘겼어요!');
     });
     $('[data-act=refresh]', el).onclick = () => ctx.loadMail().then(ctx.rerenderPanel);
   },

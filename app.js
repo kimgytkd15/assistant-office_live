@@ -407,7 +407,7 @@ function loadDemo() {
       { title: '주간 보고서 작성', type: 'todo', priority: 'high', due: ymd(), source: 'tasks' },
       { title: '은행 서류 제출', type: 'todo', due: ymd(y), source: 'tasks' },
       { title: '[연말 보고서] 초안 목차 잡기', type: 'todo', source: 'project', project: pj.id, due: pj.due },
-      { title: '메일 확인: [결재 요청] 11월 출장비 정산', type: 'review', priority: 'high', source: 'mail', note: '경영지원팀' },
+      { title: '메일 처리: [결재 요청] 11월 출장비 정산', type: 'todo', priority: 'high', source: 'mail', note: '경영지원팀' },
       { title: '디자인 시안 피드백 주기', type: 'review', source: 'me' },
     ].forEach((p) => d.items.push({ id: uid(), note: '', link: null, project: null, done: false, priority: 'normal', createdAt: new Date().toISOString(), doneAt: null, ...p }));
     d.money.fixed.push({ id: uid(), name: '통신비', day: new Date().getDate(), amount: 55000 });
