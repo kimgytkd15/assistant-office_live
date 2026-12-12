@@ -1,5 +1,6 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
 import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto } from './core.js';
+import { loadDev } from './dev.js';
 import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
@@ -14,7 +15,7 @@ function buildOffice() {
   office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog,
     onEmpty: () => { if (!$('#vn').hidden) endScript(); } });   // 대화창 밖 사무실을 탭하면 닫기
   buildDialog();
-  const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋 브리핑'; b.onclick = startBriefing;
+  const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋'; b.title = '브리핑'; b.setAttribute('aria-label', '브리핑'); b.onclick = startBriefing;
   $('#office').appendChild(b);
 }
 const paintAgents = () => {}; // 지도가 매 프레임 이름을 다시 그림
@@ -34,7 +35,7 @@ function refresh() {
   // 팀별 칸: 폰에서는 칸이 옆으로 늘어서고(가로 스크롤), 칸 안에서 세로 스크롤
   const keepX = $('#roster').scrollLeft, keepY = $$('#roster .dept-list').map((e) => e.scrollTop);
   $('#roster').innerHTML = DEPTS.map((d) => `<section class="dept-col"><div class="dept">${d.name}</div><div class="dept-list">` + AGENTS.filter((a) => a.dept === d.id).map((a) =>
-    `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small></b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('') + '</div></section>').join('');
+    `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small>${a.lead ? '<i class="lead-tag">팀장</i>' : ''}</b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('') + '</div></section>').join('');
   setTopH();   // 화면이 보이게 된 뒤에 높이를 잼(로그인 화면에서는 0)
   $('#roster').scrollLeft = keepX; $$('#roster .dept-list').forEach((e, i) => { e.scrollTop = keepY[i] || 0; });
   $$('#roster button').forEach((b) => b.onclick = () => { showDialog(b.dataset.id); toOffice(); });
@@ -160,7 +161,7 @@ function endScript() {
 const closeDialog = endScript;
 
 // ---------- 아침 브리핑 (2) ----------
-const BRIEF_ORDER = ['mail', 'calendar', 'tasks', 'project', 'bills', 'contacts', 'route', 'routine'];
+const BRIEF_ORDER = ['mail', 'calendar', 'tasks', 'project', 'bills', 'contacts', 'route', 'routine', 'devlead', 'devfront', 'devback', 'devai', 'dev3d', 'devtrend'];
 async function startBriefing() {
   if (!office || dlg.kind === 'briefing') return;
   closeAgent(); endScript();
@@ -404,6 +405,7 @@ function loadDemo() {
     { id: 'demo4', title: '저녁 독서', start: at(22, 0), end: at(23, 0), location: '' },
   ];
   state.mailsLoaded = state.eventsLoaded = true;
+  loadDev();
   const d = state.data;
   if (!d.items.length) {
     const y = new Date(); y.setDate(y.getDate() - 1);
@@ -442,8 +444,8 @@ function startApp() {
   const autoBrief = () => { const d = new Date(); if (DEFAULT_SETTINGS && (state.data.settings.workdays || [1, 2, 3, 4, 5]).includes(d.getDay()) && d.getHours() >= 6 && d.getHours() < 12 && state.data.briefedOn !== ymd()) startBriefing(); };
   if (state.mode !== 'google') setTimeout(autoBrief, 1800);
   if (state.mode === 'google') {
-    Promise.all([ctx.loadMail(), ctx.loadCalendar()]).then(() => { refresh(); rerenderPanel(); setTimeout(autoBrief, 800); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
-    setInterval(() => Promise.all([ctx.loadMail(), ctx.loadCalendar()]).then(rerenderPanel), 5 * 60000);
+    Promise.all([ctx.loadMail(), ctx.loadCalendar(), loadDev().catch(() => {})]).then(() => { refresh(); rerenderPanel(); setTimeout(autoBrief, 800); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
+    setInterval(() => Promise.all([ctx.loadMail(), ctx.loadCalendar(), loadDev().catch(() => {})]).then(rerenderPanel), 5 * 60000);
   }
 }
 Object.assign(ctx, { addItem, toggleItem, say, refresh, rerenderPanel, startBriefing, openAgent });

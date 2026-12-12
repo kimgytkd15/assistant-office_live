@@ -2,6 +2,7 @@
 import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
 import { spritePortrait } from './office.js';
+import { DEV_AGENTS, DEV_PERSONA, isDev, devStatus, devBadge, devMood, devFacts, devBrief, devPanel } from './dev.js';
 
 const S = () => ({ ...DEFAULT_SETTINGS, ...state.data.settings });
 const openItems = () => state.data.items.filter((i) => !i.done);
@@ -9,29 +10,30 @@ export const isOverdue = (i) => !i.done && i.due && i.due < ymd();
 const demoNote = () => (state.mode === 'demo' ? '<span class="pill">데모</span> ' : '');
 const changed = () => { save(); ctx.rerenderPanel(); ctx.refresh(); };
 
-// 직원 17명 (부서별). color=UI 포인트색, body=예비 그림색, look=도트 사람 외형(머리 모양·색, 옷 색)
+// 직원 23명 (부서별). lead=팀장(본인 일 + 팀원 관리). color=UI 포인트색, body=예비 그림색, look=도트 사람 외형(머리 모양·색, 옷 색)
 export const DEPTS = [
-  { id: 'exec', name: '비서실' }, { id: 'work', name: '업무팀' }, { id: 'admin', name: '총무팀' },
-  { id: 'care', name: '복지팀' }, { id: 'ext', name: '기록·대외' },
+  { id: 'exec', name: '비서실' }, { id: 'work', name: '업무팀' }, { id: 'admin', name: '총무팀' }, { id: 'dev', name: '개발팀' },
+  { id: 'care', name: '복지팀' }, { id: 'ext', name: '개인팀' },
 ];
 export const AGENTS = [
   { id: 'chief', dept: 'exec', name: '은서', short: '비서실장', role: '비서실장', emoji: '👔', color: '#2f3a4f', body: '#8e9bb5', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'mail', dept: 'exec', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', body: '#f2958a', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'calendar', dept: 'exec', name: '루나', short: '일정', role: '일정 비서', emoji: '📅', color: '#4a6fc4', body: '#8cb3f0', look: { hair: 'bun', hc: '#e9e2cf', shirt: '#2c3e6b' } },
   { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#6b4a33', shirt: '#7fd6bf' } },
-  { id: 'tasks', dept: 'work', name: '서연', short: '할 일', role: '할 일 담당', emoji: '✅', color: '#3a8a5c', body: '#86cf9a', look: { hair: 'long', hc: '#7a4b2a', shirt: '#8d9096' } },
+  { id: 'tasks', dept: 'work', lead: true, name: '서연', short: '할 일', role: '업무팀장 · 할 일 담당', emoji: '✅', color: '#3a8a5c', body: '#86cf9a', look: { hair: 'long', hc: '#7a4b2a', shirt: '#8d9096' } },
   { id: 'project', dept: 'work', name: '유정', short: '프로젝트', role: '프로젝트 매니저', emoji: '📂', color: '#6a5acd', body: '#ae9bf0', look: { hair: 'wavy', hc: '#6b3f26', shirt: '#f3b9b4' } },
   { id: 'minutes', dept: 'work', name: '채원', short: '회의록', role: '회의록 담당', emoji: '🗒️', color: '#2f7f8f', body: '#7cc5cf', look: { hair: 'pony', hc: '#2b2320', shirt: '#cfe3e6' } },
   { id: 'commute', dept: 'work', name: '가영', short: '근태', role: '근태 담당', emoji: '🕘', color: '#3c8c8c', body: '#68c9c3', look: { hair: 'short', hc: '#1f1f26', shirt: '#c9b48e' } },
   { id: 'route', dept: 'work', name: '수아', short: '출근길', role: '출근길 담당', emoji: '🌤️', color: '#3f88c5', body: '#9cc8ea', look: { hair: 'bob', hc: '#2b2320', shirt: '#9cc8ea' } },
-  { id: 'money', dept: 'admin', name: '지원', short: '지출', role: '지출 관리', emoji: '💰', color: '#b8862b', body: '#f5c65a', look: { hair: 'wavybob', hc: '#1f1f26', shirt: '#2b2b30' } },
+  { id: 'money', dept: 'admin', lead: true, name: '지원', short: '지출', role: '총무팀장 · 지출 관리', emoji: '💰', color: '#b8862b', body: '#f5c65a', look: { hair: 'wavybob', hc: '#1f1f26', shirt: '#2b2b30' } },
   { id: 'bills', dept: 'admin', name: '민지', short: '납부', role: '납부 담당', emoji: '💳', color: '#9c4f7c', body: '#d99cc0', look: { hair: 'long', hc: '#4a3528', shirt: '#e8d9e3' } },
   { id: 'shopping', dept: 'admin', name: '예린', short: '구매', role: '구매 담당', emoji: '🛒', color: '#c0603a', body: '#f0a586', look: { hair: 'pony', hc: '#8a5a3c', shirt: '#f6e0b5' } },
-  { id: 'routine', dept: 'care', name: '소라', short: '루틴', role: '루틴 매니저', emoji: '🌿', color: '#5d9b4a', body: '#f6a96b', look: { hair: 'pony', hc: '#d9b06a', shirt: '#b9bcc2' } },
+  { id: 'routine', dept: 'care', lead: true, name: '소라', short: '루틴', role: '복지팀장 · 루틴 매니저', emoji: '🌿', color: '#5d9b4a', body: '#f6a96b', look: { hair: 'pony', hc: '#d9b06a', shirt: '#b9bcc2' } },
   { id: 'fitness', dept: 'care', name: '하린', short: '운동', role: '운동 코치', emoji: '🏃', color: '#d04a4a', body: '#f08a8a', look: { hair: 'wavy', hc: '#2b2320', shirt: '#efe6d6' } },
   { id: 'study', dept: 'care', name: '지아', short: '학습', role: '학습 코치', emoji: '📚', color: '#4b6cb7', body: '#a7b9e6', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e8e1d0' } },
-  { id: 'notes', dept: 'ext', name: '리나', short: '기록', role: '기록 담당', emoji: '📝', color: '#8d5fa8', body: '#d39be0', look: { hair: 'wavy', hc: '#7a4a2e', shirt: '#c9b3e0' } },
+  { id: 'notes', dept: 'ext', lead: true, name: '리나', short: '기록', role: '개인팀장 · 기록 담당', emoji: '📝', color: '#8d5fa8', body: '#d39be0', look: { hair: 'wavy', hc: '#7a4a2e', shirt: '#c9b3e0' } },
   { id: 'contacts', dept: 'ext', name: '나연', short: '대외협력', role: '대외협력 담당', emoji: '🤝', color: '#b0567a', body: '#e7a1bb', look: { hair: 'bun', hc: '#4a3528', shirt: '#7a2f4c' } },
+  ...DEV_AGENTS,
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
 
@@ -127,6 +129,7 @@ const PERSONA = {
     chat: ['메모를 할 일로 바로 바꿀 수 있어요.', '짧게라도 적어 두면 나중에 큰 도움이 돼요.', '기록은 미래의 나에게 보내는 편지예요.', '좋은 아이디어는 샤워할 때 온다더라고요.'],
   },
 };
+Object.assign(PERSONA, DEV_PERSONA);
 function timeSlot() {
   const d = new Date(), h = d.getHours();
   if (d.getDay() === 0 || d.getDay() === 6) return Math.random() < 0.6 ? 'weekend' : h < 11 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
@@ -265,7 +268,12 @@ const profileName = (a) => state.data.agentProfiles[a.id]?.name || a.name;
 const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
 const withName = (t, name) => t.replace(/\{name\}(이에요|예요)/, name + (hasBatchim(name) ? '이에요' : '예요')).replace(/\{name\}/g, name);
 // 아침 브리핑에서 담당자가 말할 한 줄
-export const briefLine = (id) => (FACTS[id] ? FACTS[id]()[0] : '');
+export const briefLine = (id) => (isDev(id) ? devBrief(id) : FACTS[id] ? FACTS[id]()[0] : '');
+// 팀장: 팀원 현황 한 줄
+function teamLine(a) {
+  const mem = AGENTS.filter((x) => x.dept === a.dept && x.id !== a.id), u = mem.filter((x) => moodOf(x.id) === 'urgent').map(profileName), b = mem.filter((x) => moodOf(x.id) === 'busy').length;
+  return u.length ? `팀장으로서 보면, ${cut(u.join('·'), 16)} 쪽이 급해요. 같이 챙길게요.` : b ? `팀원 ${mem.length}명 중 ${b}명이 일하는 중이고 급한 건 없어요.` : `우리 팀원 ${mem.length}명 모두 여유 있어요.`;
+}
 const introduced = new Set(); // 오늘 이미 자기소개한 비서
 export function dialogueFor(a, name) {
   const P = PERSONA[a.id], key = a.id + ymd();
@@ -273,7 +281,8 @@ export function dialogueFor(a, name) {
   const lines = [];
   if (first) lines.push(withName(pickOne(P.intro), name));
   lines.push(pickOne(P.time[timeSlot()] || P.time.afternoon));
-  lines.push(...FACTS[a.id]());
+  lines.push(...(isDev(a.id) ? devFacts(a.id) : FACTS[a.id]()));
+  if (a.lead) lines.push(teamLine(a));
   lines.push(pickOne(P.chat));
   return lines;
 }
@@ -361,12 +370,13 @@ const BADGE = {
   notes: () => 0,
   contacts: () => upcomingDates(7).length,
 };
-export const statusOf = (id) => STATUS[id]();
-export const badgeOf = (id) => BADGE[id]();
+export const statusOf = (id) => (isDev(id) ? devStatus(id) : STATUS[id]());
+export const badgeOf = (id) => (isDev(id) ? devBadge(id) : BADGE[id]());
 
 // ---------- 사무실 상황판: 기분(색 링)과 있을 곳 ----------
 // mood: 'urgent'(빨강) | 'busy'(주황) | 'idle'(초록)
 export function moodOf(id) {
+  if (isDev(id)) return devMood(id);
   const h = new Date().getHours();
   switch (id) {
     case 'chief': return 'busy';
@@ -398,10 +408,11 @@ export function placeOf(id) {
 }
 
 // ---------- 패널 렌더러 ----------
+const teamRow = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} · ${esc(a.short)}${a.lead ? ' <small class="lead-tag">팀장</small>' : ''}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
 export const RENDER = {
   // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
   chief(el) {
-    const row = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} · ${esc(a.short)}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
+    const row = teamRow;
     el.innerHTML = `
       <div class="say">${esc(FACTS.chief().join(' '))}</div>
       <div class="inline"><button class="btn btn-primary grow" data-act="brief">📋 아침 브리핑 시작</button></div>
@@ -749,6 +760,16 @@ export const RENDER = {
 };
 
 // 운동·공부 공용 패널
+for (const a of DEV_AGENTS) RENDER[a.id] = (el) => devPanel(el, a.id);
+for (const a of AGENTS.filter((x) => x.lead)) {
+  const own = RENDER[a.id];
+  RENDER[a.id] = (el) => {
+    own(el);
+    const mem = AGENTS.filter((x) => x.dept === a.dept && x.id !== a.id);
+    el.insertAdjacentHTML('beforeend', `<h4>👥 팀원 관리</h4><div class="s">${esc(teamLine(a))}</div><ul class="row-list check">${mem.map(teamRow).join('')}</ul>`);
+    $$('[data-go]', el).forEach((li) => li.onclick = () => ctx.openAgent?.(li.dataset.go));
+  };
+}
 function logPanel(el, key, label, icon, agentId) {
   const h = state.data.health.log, t = h[ymd()]?.[key] || 0;
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return ymd(d); });

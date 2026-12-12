@@ -67,9 +67,9 @@ function island(x, y, topIds, botIds) {
 }
 island(15, 12, ['mail', 'calendar', 'alerts'], [null, null, null]);                   // 비서실
 island(21, 12, ['tasks', 'project', 'minutes'], ['commute', 'route', null]);         // 업무팀
-island(27, 12, ['routine', 'fitness', 'study'], ['notes', 'contacts', null]);        // 복지팀 · 기록·대외
+island(27, 12, ['routine', 'fitness', 'study'], ['notes', 'contacts', null]);        // 복지팀 · 개인팀
 island(15, 21, ['money', 'bills', 'shopping'], [null, null, null]);                  // 총무팀
-island(21, 21, [], []);                                                             // 빈 자리(손님·확장용)
+island(21, 21, ['devlead', 'devfront', 'devback'], ['devai', 'dev3d', 'devtrend']);  // 개발팀
 // 책상 섬 옆 소품
 put('cabinet', 18, 10); put('cabinet', 24, 10); put('cabinet', 30, 11); put('lamp', 14, 15); put('lamp', 20, 15); put('lamp', 26, 15);
 put('cabinet', 18, 19); put('cabinet', 24, 19); put('plant', 14, 24); put('plant', 31, 15);
@@ -84,10 +84,11 @@ put('bigdesk', 9, 3, 3, 1); put('chair', 10, 2, 1, 1, false); SEATS.chief = [10,
 put('shelf', 12, 1, 2, 1); put('cabinet', 9, 1); put('sofa_v', 13, 4, 1, 2); put('rug', 9, 5, 3, 1, false, { color: '#b9a6cf' });
 put('plant', 13, 6); put('lamp', 8, 6, 1, 1, true);
 // 대회의실: 큰 테이블 + 의자 18 + 화면
-put('table', 24, 3, 8, 3); put('screen', 25, 1, 6, 1, false);
-const MEET = [];                                   // 18자리: 위 8 · 아래 8 · 양끝 2 (직원 16명 + 여유)
-for (let i = 0; i < 8; i++) { put('chair', 24 + i, 2, 1, 1, false); MEET.push([24 + i, 2, 'down']); put('chair', 24 + i, 6, 1, 1, false, { back: true }); MEET.push([24 + i, 6, 'up']); }
-put('chair', 23, 4, 1, 1, false); MEET.push([23, 4, 'right']); put('chair', 32, 4, 1, 1, false); MEET.push([32, 4, 'left']);
+put('table', 24, 3, 9, 3); put('screen', 25, 1, 7, 1, false);
+const MEET = [];                                   // 26자리: 위 9 · 아래 9 · 양끝 2 · 뒷줄 6 (직원 22명 + 여유)
+for (let i = 0; i < 9; i++) { put('chair', 24 + i, 2, 1, 1, false); MEET.push([24 + i, 2, 'down']); put('chair', 24 + i, 6, 1, 1, false, { back: true }); MEET.push([24 + i, 6, 'up']); }
+put('chair', 23, 4, 1, 1, false); MEET.push([23, 4, 'right']); put('chair', 33, 4, 1, 1, false); MEET.push([33, 4, 'left']);
+for (const x of [24, 25, 26, 30, 31, 32]) { put('chair', x, 8, 1, 1, false, { back: true }); MEET.push([x, 8, 'up']); }
 put('plant', 33, 1); put('plant', 23, 8); put('plant', 33, 8);
 const HOST = [33, 3, 'left'];                      // 진행자(비서실장)는 화면 옆에 서서 진행
 // 카페: 바리스타 + 앉을 자리
@@ -313,7 +314,7 @@ function paintStatic(g) {
   const label = (t, x, y) => { g.font = 'bold 12px "Noto Sans KR", sans-serif'; const tw = g.measureText(t).width + 14; g.fillStyle = 'rgba(40,36,52,.55)'; g.beginPath(); g.roundRect(x * T - tw / 2, y * T - 10, tw, 20, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x * T, y * T); };
   label('회장실', 3.5, 6.55); label('비서실장실', 10.5, 6.55); label('카페', 18.5, 6.55); label('대회의실', 28, 8.5); label('탕비실', 36.5, 8.5);
   label('자료실', 35.5, 16.5); label('회의실 1', 2.5, 21.6); label('회의실 2', 8.5, 21.75); label('회의실 3', 6, 26.7); label('휴게실', 34.5, 26.6); label('정원', 6, 15.6);
-  label('비서실', 16.5, 15.6); label('업무팀', 22.5, 15.6); label('복지팀 · 기록·대외', 28.5, 15.6); label('총무팀', 16.5, 24.6);
+  label('비서실', 16.5, 15.6); label('업무팀', 22.5, 15.6); label('복지팀 · 개인팀', 28.5, 15.6); label('총무팀', 16.5, 24.6); label('개발팀', 22.5, 24.6);
 }
 
 // ================== 오피스 생성 ==================
