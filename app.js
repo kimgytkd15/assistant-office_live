@@ -56,7 +56,8 @@ function renderPanelHead(a, editing) {
   const modeText = { work: '💻 자리에서 업무 중', walk: '🚶 이동 중', idle: '☕ 잠깐 휴식 중' }[office?.modeOf(a.id) || 'work'];
   const head = $('#panel-head');
   if (!editing) {
-    head.innerHTML = `${avatarHTML(a, 'face big')}
+    // 업무 보기에서도 대화창처럼 배경 없는 직원 이미지를 왼쪽 위에 (없으면 둥근 아이콘)
+    head.innerHTML = `${p.cutout ? `<img class="ph-cut" src="${p.cutout}" alt="" />` : avatarHTML(a, 'face big')}
       <div class="grow"><h3>${esc(p.name)}</h3><div class="role">${esc(a.role)}</div><div class="state">${modeText}</div></div>
       <button class="btn btn-small btn-ghost" id="edit-agent">✎ 이름·사진</button>`;
     $('#edit-agent').onclick = () => renderPanelHead(a, true);

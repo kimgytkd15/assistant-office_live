@@ -161,6 +161,8 @@ a { color: var(--accent); }
 .grabber { display: none; }
 .panel-close { position: absolute; top: 10px; right: 10px; border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 6px; z-index: 2; }
 .panel-head { display: flex; gap: 12px; align-items: center; padding: 14px 40px 14px 16px; border-bottom: 1px solid var(--line); }
+.panel-head .ph-cut { height: 104px; width: auto; max-width: 120px; object-fit: contain; object-position: bottom; align-self: flex-end;
+  margin: -6px 0 -14px -6px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.3)); flex: none; }
 .panel-head h3 { margin: 0; font-size: 17px; }
 .panel-head .role { color: var(--muted); font-size: 13px; }
 .panel-head .state { font-size: 12px; margin-top: 2px; }
