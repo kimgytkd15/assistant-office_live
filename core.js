@@ -11,9 +11,18 @@ export const won = (n) => `${Math.round(Number(n) || 0).toLocaleString('ko-KR')}
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+// 열린 설정창(dialog)은 화면 맨 위 층에 떠 있어서, 알림도 그 안에 붙여야 가려지지 않음
+const topHost = () => document.querySelector('dialog[open]') || document.body;
 export function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  const t = $('#toast'); topHost().appendChild(t); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+// 가운데 반투명 알림: 1초 보여 주고 스르륵 사라짐 (예: "저장되었습니다")
+export function notice(msg) {
+  const n = document.createElement('div'); n.className = 'notice'; n.setAttribute('role', 'status'); n.textContent = msg;
+  topHost().appendChild(n);
+  setTimeout(() => n.classList.add('show'), 20);
+  setTimeout(() => { n.classList.remove('show'); n.classList.add('hide'); setTimeout(() => n.remove(), 450); }, 1000);
 }
 
 export const state = {

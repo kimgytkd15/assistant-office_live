@@ -26,10 +26,10 @@ const door = (x, y) => { wall[y][x] = 0; };
 // 바깥벽
 hWall(0, 0, W - 1); hWall(H - 1, 0, W - 1); vWall(0, 0, H - 1); vWall(W - 1, 0, H - 1);
 // 위쪽 방들: 화장실 | 탕비실 | 카페 | 회의실(유리) | 비서실장실
-fillF(1, 1, 6, 6, 'tile'); fillF(8, 1, 13, 6, 'tile'); fillF(15, 1, 24, 6, 'cafe'); fillF(26, 1, 33, 8, 'meeting'); fillF(35, 1, 38, 8, 'chief');
+fillF(1, 1, 6, 6, 'tile'); fillF(8, 1, 13, 6, 'tile'); fillF(15, 1, 21, 6, 'cafe'); fillF(23, 1, 33, 8, 'meeting'); fillF(35, 1, 38, 8, 'chief');
 vWall(7, 0, 7); vWall(14, 0, 7); hWall(7, 0, 14); door(4, 7); door(11, 7);
-hWall(7, 15, 16); hWall(7, 22, 25);                                                // 카페는 앞이 트인 공간
-vWall(25, 0, 9); hWall(9, 25, 34, 2); vWall(34, 0, 9); door(29, 9); door(30, 9);  // 회의실 유리벽
+hWall(7, 15, 16);                                                                  // 카페는 앞이 트인 공간
+vWall(22, 0, 9); hWall(9, 22, 34, 2); vWall(34, 0, 9); door(27, 9); door(28, 9); door(29, 9);  // 회의실(넓힘) 유리벽
 hWall(9, 34, 39); door(36, 9);
 // 자료실(프린터)
 fillF(33, 12, 38, 16, 'carpetGray'); hWall(11, 32, 39); vWall(32, 11, 17); hWall(17, 32, 39); door(32, 13); door(32, 14);
@@ -70,15 +70,15 @@ island(15, 21, [], []); island(21, 21, [], []);        // 빈 자리(손님·확
 put('bigdesk', 35, 4, 3, 1); put('chair', 36, 3, 1, 1, false); SEATS.chief = [36, 3, 'down'];
 put('shelf', 35, 1, 2, 1); put('plant', 38, 1); put('sofa_v', 38, 6, 1, 2); put('rug', 35, 6, 3, 2, false, { color: '#b9a6cf' });
 // 회의실: 큰 테이블 + 의자 14 + 화면
-put('table', 27, 3, 6, 3); put('screen', 28, 1, 4, 1, false);
-const MEET = [];
-for (let i = 0; i < 6; i++) { put('chair', 27 + i, 2, 1, 1, false); MEET.push([27 + i, 2, 'down']); put('chair', 27 + i, 6, 1, 1, false, { back: true }); MEET.push([27 + i, 6, 'up']); }
-put('chair', 26, 4, 1, 1, false); MEET.push([26, 4, 'right']); put('chair', 33, 4, 1, 1, false); MEET.push([33, 4, 'left']);
-MEET.push([26, 8, 'up'], [33, 8, 'up'], [27, 8, 'up']);
-const HOST = [30, 1, 'down'];
+put('table', 24, 3, 8, 3); put('screen', 25, 1, 6, 1, false);
+const MEET = [];                                   // 18자리: 위 8 · 아래 8 · 양끝 2 (직원 16명 + 여유)
+for (let i = 0; i < 8; i++) { put('chair', 24 + i, 2, 1, 1, false); MEET.push([24 + i, 2, 'down']); put('chair', 24 + i, 6, 1, 1, false, { back: true }); MEET.push([24 + i, 6, 'up']); }
+put('chair', 23, 4, 1, 1, false); MEET.push([23, 4, 'right']); put('chair', 32, 4, 1, 1, false); MEET.push([32, 4, 'left']);
+put('plant', 33, 1); put('plant', 23, 8);
+const HOST = [33, 3, 'left'];                      // 진행자(비서실장)는 화면 옆에 서서 진행
 // 카페
 put('counter', 15, 2, 5, 1); put('coffee', 15, 1); put('coffee', 16, 1); put('fridge2', 19, 1);
-put('cafetable', 21, 3); put('cafetable', 23, 3); put('cafetable', 21, 5); put('cafetable', 23, 5); put('plant', 24, 1);
+put('cafetable', 19, 4); put('cafetable', 21, 4); put('plant', 21, 1);
 // 탕비실
 put('counter', 8, 1, 4, 1); put('sink', 9, 1, 1, 1, false); put('microwave', 11, 1, 1, 1, false); put('fridge', 13, 1); put('water', 8, 5); put('snack', 12, 5);
 // 화장실
@@ -101,7 +101,7 @@ put('pond', 2, 11, 3, 2); put('bench', 1, 14, 2, 1); put('plant', 4, 9); put('pl
 
 // 들를 곳(휴식) — [x,y,방향,아이콘]
 const BREAK = [
-  [17, 3, 'up', '☕'], [18, 3, 'up', '☕'], [22, 3, 'down', '🍰'], [22, 5, 'down', '🧋'], [24, 3, 'left', '☕'],
+  [17, 3, 'up', '☕'], [18, 3, 'up', '☕'], [20, 5, 'up', '🍰'], [18, 5, 'right', '🧋'], [21, 3, 'down', '☕'],
   [9, 3, 'up', '🍵'], [12, 3, 'up', '🥪'], [8, 6, 'up', '💧'], [12, 6, 'up', '🍪'],
   [2, 4, 'up', '🚻'], [5, 3, 'up', '🚻'],
   [33, 21, 'down', '💤'], [35, 21, 'down', '📺'], [35, 24, 'up', '🎮'], [36, 23, 'right', '😌'],
@@ -252,13 +252,13 @@ function paintStatic(g) {
   for (const x of [5, 6]) { g.fillStyle = 'rgba(170,215,240,.7)'; g.fillRect(x * T, (H - 1) * T + 4, T, T - 8); g.fillStyle = C.glassFrame; g.fillRect(x * T, (H - 1) * T + 2, T, 3); }
   // 방 이름
   const label = (t, x, y) => { g.font = 'bold 12px "Noto Sans KR", sans-serif'; const tw = g.measureText(t).width + 14; g.fillStyle = 'rgba(40,36,52,.55)'; g.beginPath(); g.roundRect(x * T - tw / 2, y * T - 10, tw, 20, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x * T, y * T); };
-  label('화장실', 4, 6.5); label('탕비실', 11, 6.5); label('카페', 20, 6.5); label('회의실', 30, 8.5); label('비서실장실', 37, 8.5);
+  label('화장실', 4, 6.5); label('탕비실', 11, 6.5); label('카페', 18.5, 6.5); label('회의실', 28, 8.5); label('비서실장실', 37, 8.5);
   label('자료실', 35.5, 16.5); label('고객 대기실', 6.5, 25.6); label('휴게실', 34.5, 26.4); label('정원', 3, 16.5);
   label('비서실 · 업무팀', 16.5, 10.2); label('총무팀', 22.5, 10.2); label('복지팀 · 기록', 28.5, 10.6);
 }
 
 // ================== 오피스 생성 ==================
-export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick }) {
+export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty }) {
   host.innerHTML = '';
   const cv = document.createElement('canvas'); cv.className = 'office-canvas'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '비서실 사무실 지도');
   host.appendChild(cv);
@@ -411,7 +411,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   // ---------- 입력: 끌어서 이동 · 확대 · 탭 ----------
   const pts = new Map(); let drag = null, pinch = null;
   cv.style.touchAction = 'none';
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  cv.addEventListener('pointerdown', (e) => { try { cv.setPointerCapture(e.pointerId); } catch { /* 캡처 불가 환경 */ } pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false };
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom }; drag = null; } });
   cv.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -421,7 +421,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const end = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
     if (drag && !drag.moved && e.type === 'pointerup') { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       const hit = [...actors].reverse().find((ac) => ac.hit && x >= ac.hit.x && x <= ac.hit.x + ac.hit.w && y >= ac.hit.y && y <= ac.hit.y + ac.hit.h);
-      if (hit) onClick(hit.a.id); }
+      if (hit) onClick(hit.a.id); else onEmpty?.(); }   // 직원이 아닌 곳을 탭하면 대화창 닫기
     if (!pts.size) drag = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.45, Math.min(2, zoom * (e.deltaY > 0 ? 0.9 : 1.1))); clampCam(); }, { passive: false });
@@ -444,7 +444,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     refresh() { const now = performance.now(); actors.forEach((ac) => plan(ac, now, true)); },
     // 모두 회의실로 모임 → 도착하면 resolve
     async briefingStart() {
-      scene = 'briefing'; camTarget = [30 * T, 5 * T];
+      scene = 'briefing'; camTarget = [28 * T, 5 * T];
       const order = actors.filter((ac) => ac.a.id !== 'chief');
       order.forEach((ac, i) => { ac.icon = null; const s = MEET[i % MEET.length]; reserve(ac, s); ac.mode = 'walk'; goTo(ac, s, s[2], () => { ac.mode = 'sit'; }); });
       const chief = byId('chief'); reserve(chief, HOST); chief.mode = 'walk'; goTo(chief, HOST, 'down', () => { chief.mode = 'stand'; });

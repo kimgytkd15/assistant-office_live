@@ -1,5 +1,5 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
-import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, state, ctx, load, save, adopt, resizePhoto } from './core.js';
+import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto } from './core.js';
 import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
@@ -11,7 +11,8 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog });
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog,
+    onEmpty: () => { if (!$('#vn').hidden) endScript(); } });   // 대화창 밖 사무실을 탭하면 닫기
   buildDialog();
   const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋 브리핑'; b.onclick = startBriefing;
   $('#office').appendChild(b);
@@ -19,13 +20,20 @@ function buildOffice() {
 const paintAgents = () => {}; // 지도가 매 프레임 이름을 다시 그림
 const say = (id, text, ms) => office?.say(id, text, ms);
 
+// 폰에서 아래 카드를 누르면 사무실(대화창)이 보이도록 맨 위로 스크롤
+function toOffice() {
+  if (!mobile()) return;
+  const w = $('.office-wrap');
+  w?.scrollTo({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => { if (w && w.scrollTop > 0) w.scrollTop = 0; if (window.scrollY > 0) window.scrollTo(0, 0); }, 600); // 부드러운 스크롤이 안 되는 환경 대비
+}
 function refresh() {
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   office?.refresh();
   const dot = (id) => `<i class="mood mood-${moodOf(id)}"></i>`;
   $('#roster').innerHTML = DEPTS.map((d) => `<div class="dept">${d.name}</div>` + AGENTS.filter((a) => a.dept === d.id).map((a) =>
     `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small></b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('')).join('');
-  $$('#roster button').forEach((b) => b.onclick = () => showDialog(b.dataset.id));
+  $$('#roster button').forEach((b) => b.onclick = () => { showDialog(b.dataset.id); toOffice(); });
   $('#nav-badge').textContent = state.data.items.filter((i) => !i.done).length || '';
 }
 
@@ -285,7 +293,7 @@ function openSettings() {
     state.data.settings = { ...s, alarmOffsets: [...offs].sort((a, b) => b - a), workdays: [...wds].sort(),
       briefing: $('#st-briefing').value || s.briefing, workStart: $('#st-start').value || s.workStart, workEnd: $('#st-end').value || s.workEnd,
       leaveReminder: +$('#st-leave').value, home: $('#st-home').value.trim(), office: $('#st-office').value.trim() };
-    save(); refresh(); rerenderPanel(); toast('설정을 저장했어요'); openSettings();
+    save(); refresh(); rerenderPanel(); openSettings(); notice('저장되었습니다');
   };
   const p = $('#perm'); if (p) p.onclick = async () => { await Notification.requestPermission(); openSettings(); };
   const on = $('#push-on'); if (on) on.onclick = async () => {
@@ -301,7 +309,7 @@ function openSettings() {
     }
     notify({ id: 'test:' + Date.now(), title: '🔔 테스트 알림', body: '비서실 알림이 잘 와요!', agent: 'calendar' }, true);
   };
-  $('#settings').showModal();
+  if (!$('#settings').open) $('#settings').showModal(); // 저장 후 다시 그릴 때 이미 열려 있으면 그대로
 }
 $('#btn-settings').onclick = openSettings;
 $('#settings-close').onclick = () => $('#settings').close();
