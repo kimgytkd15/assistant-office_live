@@ -18,7 +18,7 @@ export const AGENTS = [
   { id: 'chief', dept: 'exec', name: '은서', short: '비서실장', role: '비서실장', emoji: '👔', color: '#2f3a4f', body: '#8e9bb5', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'mail', dept: 'exec', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', body: '#f2958a', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'calendar', dept: 'exec', name: '루나', short: '일정', role: '일정 비서', emoji: '📅', color: '#4a6fc4', body: '#8cb3f0', look: { hair: 'bun', hc: '#e9e2cf', shirt: '#2c3e6b' } },
-  { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e9e4d8' } },
+  { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#6b4a33', shirt: '#7fd6bf' } },
   { id: 'tasks', dept: 'work', name: '서연', short: '할 일', role: '할 일 담당', emoji: '✅', color: '#3a8a5c', body: '#86cf9a', look: { hair: 'long', hc: '#7a4b2a', shirt: '#8d9096' } },
   { id: 'project', dept: 'work', name: '유정', short: '프로젝트', role: '프로젝트 매니저', emoji: '📂', color: '#6a5acd', body: '#ae9bf0', look: { hair: 'wavy', hc: '#6b3f26', shirt: '#f3b9b4' } },
   { id: 'minutes', dept: 'work', name: '채원', short: '회의록', role: '회의록 담당', emoji: '🗒️', color: '#2f7f8f', body: '#7cc5cf', look: { hair: 'pony', hc: '#2b2320', shirt: '#cfe3e6' } },
