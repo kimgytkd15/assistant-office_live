@@ -62,10 +62,11 @@ function island(x, y, topIds, botIds) {
     if (botIds[i]) SEATS[botIds[i]] = [x + i, y + 2, 'up'];
   }
 }
-island(15, 12, ['mail', 'calendar', 'alerts'], ['tasks', 'project', 'minutes']);
-island(21, 12, ['commute', 'route', 'money'], ['bills', 'shopping', null]);
-island(27, 12, ['routine', 'fitness', 'study'], ['notes', null, null]);
-island(15, 21, [], []); island(21, 21, [], []);        // 빈 자리(손님·확장용)
+island(15, 12, ['mail', 'calendar', 'alerts'], [null, null, null]);                   // 비서실
+island(21, 12, ['tasks', 'project', 'minutes'], ['commute', 'route', null]);         // 업무팀
+island(27, 12, ['routine', 'fitness', 'study'], ['notes', null, null]);              // 복지팀 · 기록
+island(15, 21, ['money', 'bills', 'shopping'], [null, null, null]);                  // 총무팀
+island(21, 21, [], []);                                                             // 빈 자리(손님·확장용)
 // 비서실장실
 put('bigdesk', 35, 4, 3, 1); put('chair', 36, 3, 1, 1, false); SEATS.chief = [36, 3, 'down'];
 put('shelf', 35, 1, 2, 1); put('plant', 38, 1); put('sofa_v', 38, 6, 1, 2); put('rug', 35, 6, 3, 2, false, { color: '#b9a6cf' });
@@ -254,7 +255,7 @@ function paintStatic(g) {
   const label = (t, x, y) => { g.font = 'bold 12px "Noto Sans KR", sans-serif'; const tw = g.measureText(t).width + 14; g.fillStyle = 'rgba(40,36,52,.55)'; g.beginPath(); g.roundRect(x * T - tw / 2, y * T - 10, tw, 20, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x * T, y * T); };
   label('화장실', 4, 6.5); label('탕비실', 11, 6.5); label('카페', 18.5, 6.5); label('회의실', 28, 8.5); label('비서실장실', 37, 8.5);
   label('자료실', 35.5, 16.5); label('고객 대기실', 6.5, 25.6); label('휴게실', 34.5, 26.4); label('정원', 3, 16.5);
-  label('비서실 · 업무팀', 16.5, 10.2); label('총무팀', 22.5, 10.2); label('복지팀 · 기록', 28.5, 10.6);
+  label('비서실', 16.5, 10.2); label('업무팀', 22.5, 10.2); label('총무팀', 16.5, 19.2); label('복지팀 · 기록', 28.5, 10.6);
 }
 
 // ================== 오피스 생성 ==================
