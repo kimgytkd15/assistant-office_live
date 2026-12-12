@@ -11,7 +11,7 @@ export const won = (n) => `${Math.round(Number(n) || 0).toLocaleString('ko-KR')}
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// 열린 설정창(dialog)은 화면 맨 위 층에 떠 있어서, 알림도 그 안에 붙여야 가려지지 않음
+// 열린 dialog가 있으면 그 안에(맨 위 층), 없으면 body에 알림을 붙임
 const topHost = () => document.querySelector('dialog[open]') || document.body;
 export function toast(msg) {
   const t = $('#toast'); topHost().appendChild(t); t.textContent = msg; t.classList.add('show');

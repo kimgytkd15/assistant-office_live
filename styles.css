@@ -311,3 +311,15 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
 
 /* 로그아웃 아이콘(문 밖으로 나가는 화살표) */
 .bottom-nav .ico { width: 21px; height: 21px; display: block; color: var(--text); }
+
+/* 설정 화면: 사무실·체크리스트처럼 하나의 화면 (PC는 오른쪽 칸을 체크리스트 대신 차지) */
+.settings-view { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  flex-direction: column; min-height: 0; overflow: hidden; }
+.settings-view .panel-body { overflow-y: auto; flex: 1; min-height: 0; }
+body[data-view=settings] .settings-view { display: flex; grid-column: 2; grid-row: 1; }
+body[data-view=settings] .view-list { display: none; }
+@media (max-width: 760px) {
+  body[data-view=settings] .view-office, body[data-view=settings] .view-list { display: none; }
+  body[data-view=settings] .settings-view { grid-column: 1; height: calc(100dvh - var(--wrap-top, 10px) - var(--nav-h) - 10px - env(safe-area-inset-bottom)); }
+  .settings-view #settings-close { display: none; }
+}

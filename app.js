@@ -320,9 +320,9 @@ function openSettings() {
     }
     notify({ id: 'test:' + Date.now(), title: '🔔 테스트 알림', body: '비서실 알림이 잘 와요!', agent: 'calendar' }, true);
   };
-  if (!$('#settings').open) $('#settings').showModal(); // 저장 후 다시 그릴 때 이미 열려 있으면 그대로
+  if (document.body.dataset.view !== 'settings') { showView('settings'); $('#settings-body').scrollTop = 0; }   // 설정도 하나의 화면(모달 아님)
 }
-$('#settings-close').onclick = () => $('#settings').close();
+$('#settings-close').onclick = () => showView(mobile() ? 'office' : 'list');
 
 // ================= 알림 =================
 async function notify(a, force = false) {
