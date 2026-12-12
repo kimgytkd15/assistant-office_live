@@ -135,11 +135,11 @@ function tuft(c, x, y, s, col, ell) {
 
 // 목록·정보창용 동그란 초상 (dataURL, 비서별 캐시)
 const cache = new Map();
-export function portraitURL(agent, px = 96) {
-  const k = agent.id + px; if (cache.has(k)) return cache.get(k);
+export function portraitURL(agent, px = 96, bg = true) {
+  const k = agent.id + px + bg; if (cache.has(k)) return cache.get(k);
   const cv = document.createElement('canvas'); cv.width = cv.height = px;
   const c = cv.getContext('2d');
-  c.fillStyle = shade(agent.body || agent.color, 1.55); c.beginPath(); c.arc(px / 2, px / 2, px / 2, 0, Math.PI * 2); c.fill();
+  if (bg) { c.fillStyle = shade(agent.body || agent.color, 1.55); c.beginPath(); c.arc(px / 2, px / 2, px / 2, 0, Math.PI * 2); c.fill(); }
   drawCritter(c, px / 2, px * 0.58, px / 40, agent, { feet: false });
   const url = cv.toDataURL('image/png'); cache.set(k, url); return url;
 }

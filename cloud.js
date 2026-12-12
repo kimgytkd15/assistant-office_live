@@ -36,7 +36,7 @@ export async function api(action, extra = {}) {
 // ---------- 데이터 동기화 (사진은 기기에만 두고 올리지 않음) ----------
 const withoutPhotos = (d) => ({
   ...d,
-  agentProfiles: Object.fromEntries(Object.entries(d.agentProfiles || {}).map(([k, v]) => [k, { ...v, photo: undefined }])),
+  agentProfiles: Object.fromEntries(Object.entries(d.agentProfiles || {}).map(([k, v]) => [k, { ...v, photo: undefined, cutout: undefined }])),
 });
 export async function loadState() {
   const { data, error } = await sb.from('user_state').select('data, updated_at').maybeSingle();

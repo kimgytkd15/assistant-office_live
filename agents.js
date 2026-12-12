@@ -20,8 +20,20 @@ export const AGENTS = [
   { id: 'notes', body: '#d39be0', name: '미르', short: '기록', role: '기록 비서', emoji: '📝', color: '#8d5fa8', desk: { x: 87.5, y: 70 } },
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
+
+// 대화창 대사: 인사 → (현황은 statusOf로 실시간) → 도움말
+export const DIALOG = {
+  mail: { hello: '안녕하세요, 메일 담당 {name}예요.', hint: '확인할 메일은 제가 체크리스트로 보내 드릴게요.' },
+  calendar: { hello: '{name}예요. 오늘 일정은 제가 챙기고 있어요.', hint: '일정마다 1시간 전·10분 전·정각에 알려 드려요.' },
+  commute: { hello: '출퇴근 담당 {name}입니다!', hint: '출근 버튼을 누르면 근무시간을 기록해 둘게요.' },
+  tasks: { hello: '할 일 담당 {name}이에요.', hint: '급한 일부터 차례대로 정리해 드릴게요.' },
+  project: { hello: '프로젝트 담당 {name}입니다.', hint: '마감이 다가오면 제가 먼저 말씀드릴게요.' },
+  money: { hello: '살림 담당 {name}이에요.', hint: '고정지출 납부일 아침에 알려 드려요.' },
+  routine: { hello: '건강 담당 {name}! 오늘도 힘내요!', hint: '루틴 체크하고 운동 시간도 기록해 봐요.' },
+  notes: { hello: '기록 담당 {name}입니다.', hint: '떠오르는 생각은 바로 저한테 적어 주세요.' },
+};
 // 사무실 안은 항상 캐릭터. 정보창·현황 카드는 사용자가 올린 직원 사진(기기에만 저장)이 있으면 사진, 없으면 캐릭터 초상.
-export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name, photo: state.data.agentProfiles[a.id]?.photo || '' });
+export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name, photo: state.data.agentProfiles[a.id]?.photo || '', cutout: state.data.agentProfiles[a.id]?.cutout || '' });
 
 export function avatarHTML(a, cls = 'av') {
   const p = profile(a);

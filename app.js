@@ -1,6 +1,7 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
 import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, state, ctx, load, save, adopt, resizePhoto } from './core.js';
-import { AGENTS, agentById, profile, avatarHTML, statusOf, badgeOf, RENDER, isOverdue, sortItems } from './agents.js';
+import { AGENTS, agentById, profile, avatarHTML, statusOf, badgeOf, RENDER, isOverdue, sortItems, DIALOG } from './agents.js';
+import { portraitURL } from './critter.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice } from './office.js';
@@ -11,7 +12,8 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 (아이소메트릭 캔버스, office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, onClick: openAgent });
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, onClick: showDialog });
+  buildDialog();
 }
 const paintAgents = () => {}; // 캔버스가 매 프레임 이름·사진을 다시 그림
 const say = (id, text, ms) => office?.say(id, text, ms);
@@ -19,7 +21,7 @@ const say = (id, text, ms) => office?.say(id, text, ms);
 function refresh() {
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   $('#roster').innerHTML = AGENTS.map((a) => `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${esc(profile(a).name)}</b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('');
-  $$('#roster button').forEach((b) => b.onclick = () => openAgent(b.dataset.id));
+  $$('#roster button').forEach((b) => b.onclick = () => showDialog(b.dataset.id));
   $('#nav-badge').textContent = state.data.items.filter((i) => !i.done).length || '';
 }
 
@@ -66,6 +68,69 @@ function renderPanelHead(a, editing) {
 function closeAgent() {
   state.selected = null; office?.select(null); $('#agent-panel').hidden = true;
 }
+// ================= 대화창 (타이쿤 스타일) =================
+// 비서를 누르면 사무실 아래쪽에 대화창 + 왼쪽 위로 배경 없는 비서 이미지가 올라옴
+const dlg = { id: null, lines: [], i: 0, typing: null, full: '' };
+function buildDialog() {
+  const el = document.createElement('div');
+  el.className = 'vn'; el.id = 'vn'; el.hidden = true;
+  el.innerHTML = `<img class="vn-portrait" alt="" />
+    <div class="vn-box" role="dialog" aria-live="polite">
+      <div class="vn-name"></div>
+      <div class="vn-text"></div>
+      <div class="vn-next" aria-hidden="true">▼</div>
+      <div class="vn-actions" hidden><button class="vn-btn" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button></div>
+    </div>`;
+  $('#office').appendChild(el);
+  $('.vn-box', el).onclick = (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'work') { const id = dlg.id; closeDialog(); return openAgent(id); }
+    if (act === 'close') return closeDialog();
+    advance();
+  };
+}
+function showDialog(id) {
+  const a = agentById(id), p = profile(a), d = DIALOG[id];
+  closeAgent();
+  dlg.id = id; dlg.i = 0;
+  dlg.lines = [d.hello.replace('{name}', p.name), `지금 상황은요… ${statusOf(id)}`, d.hint];
+  const el = $('#vn'); el.hidden = false;
+  const img = $('.vn-portrait', el);
+  img.classList.toggle('critter', !p.cutout);
+  img.src = p.cutout || portraitURL(a, 220, false);
+  img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop'); // 올라오는 애니메이션 재시작
+  $('.vn-name', el).textContent = p.name;
+  $('.vn-name', el).style.setProperty('--c', a.color);
+  state.selected = id; office?.select(id); say(id, '네, 부르셨어요?', 1800);
+  typeLine();
+}
+function typeLine() {
+  const el = $('#vn'); const t = $('.vn-text', el);
+  dlg.full = dlg.lines[dlg.i]; let n = 0; t.textContent = '';
+  $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true;
+  clearInterval(dlg.typing);
+  dlg.typing = setInterval(() => {
+    t.textContent = dlg.full.slice(0, ++n);
+    if (n >= dlg.full.length) finishLine();
+  }, 28);
+}
+function finishLine() {
+  clearInterval(dlg.typing); dlg.typing = null;
+  const el = $('#vn'); $('.vn-text', el).textContent = dlg.full;
+  const last = dlg.i >= dlg.lines.length - 1;
+  $('.vn-next', el).hidden = last; $('.vn-actions', el).hidden = !last;
+}
+function advance() {
+  if (dlg.typing) return finishLine();          // 타자 중이면 한 번에 다 보여 줌
+  if (dlg.i < dlg.lines.length - 1) { dlg.i++; typeLine(); }
+}
+function closeDialog() {
+  clearInterval(dlg.typing); dlg.typing = null;
+  const el = $('#vn'); if (el) el.hidden = true;
+  if (dlg.id && state.selected === dlg.id && $('#agent-panel').hidden) { state.selected = null; office?.select(null); }
+  dlg.id = null;
+}
+
 const rerenderPanel = () => { if (state.selected && !$('#agent-panel').hidden) RENDER[state.selected]($('#panel-body')); };
 
 // ================= 체크리스트 =================
@@ -358,7 +423,7 @@ $('#btn-logout').onclick = async () => {
   location.reload();
 };
 $('#panel-close').onclick = closeAgent;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAgent(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDialog(); closeAgent(); } });
 if (!cloud.enabled) $('#setup-hint').open = true;
 resumeSession().catch((e) => { $('#login-msg').textContent = `로그인 확인 실패: ${e.message}`; });
 

@@ -74,6 +74,27 @@ a { color: var(--accent); }
     repeating-linear-gradient(90deg, var(--floor-a) 0 70px, var(--floor-b) 70px 71px, var(--floor-a) 71px 140px), var(--floor-a); }
 .office { background: #cfe6c7; }
 .office-canvas { position: absolute; inset: 0; display: block; }
+
+/* ---------- 대화창 (타이쿤 스타일) ---------- */
+.vn { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 50; pointer-events: none; }
+.vn-portrait { position: absolute; left: 6px; bottom: calc(100% - 18px); height: clamp(150px, 46vh, 260px); width: auto; max-width: 46%;
+  object-fit: contain; object-position: bottom; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); z-index: 0; }
+.vn-portrait.critter { height: clamp(110px, 30vh, 170px); }
+.vn-portrait.pop { animation: vnUp .38s cubic-bezier(.2,.9,.3,1.25); }
+@keyframes vnUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.vn-box { position: relative; z-index: 1; pointer-events: auto; cursor: pointer; min-height: 92px;
+  background: linear-gradient(180deg, rgba(36,39,58,.96), rgba(24,26,40,.97)); color: #f6f1e7;
+  border: 2px solid #c9b07a; border-radius: 12px; box-shadow: inset 0 0 0 2px rgba(0,0,0,.45), inset 0 0 0 4px rgba(201,176,122,.35), 0 8px 20px rgba(0,0,0,.35);
+  padding: 20px 18px 14px; font-size: 15px; line-height: 1.6; animation: vnBox .2s ease-out; }
+@keyframes vnBox { from { opacity: 0; transform: translateY(8px); } }
+.vn-name { position: absolute; top: -15px; left: clamp(120px, 34%, 210px); padding: 3px 16px; border-radius: 8px; font-weight: 700; font-size: 14px;
+  background: #2a2d44; color: #fff; border: 2px solid #c9b07a; box-shadow: inset 0 -3px 0 var(--c, #c9b07a); }
+.vn-text { min-height: 2.4em; white-space: pre-wrap; }
+.vn-next { position: absolute; right: 14px; bottom: 8px; color: #e7c97c; font-size: 12px; animation: vnBlink 1s infinite; }
+@keyframes vnBlink { 50% { opacity: .2; transform: translateY(2px); } }
+.vn-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+.vn-btn { border: 1.5px solid #c9b07a; background: #c9b07a; color: #23202a; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.vn-btn.ghost { background: transparent; color: #f1e6cc; }
 .prop { position: absolute; pointer-events: none; }
 .window { top: 3%; height: 13%; width: 13%; border-radius: 4px; background: linear-gradient(180deg, #a9d2f2, #e3f2fc); border: 4px solid #fafafa; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .window::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 48%, #fafafa 48% 52%, transparent 52%); }
@@ -216,6 +237,8 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
   body[data-view=office] .view-list, body[data-view=list] .view-office { display: none; }
   /* 사무실은 방 비율에 맞춘 높이, 남는 공간엔 비서 현황 카드 */
   .office-wrap { overflow-y: auto; }
+  .vn-box { font-size: 13.5px; padding: 18px 12px 10px; min-height: 84px; }
+  .vn-portrait { height: clamp(130px, 30vh, 190px); }
   .office { flex: none; min-height: 0; aspect-ratio: 1 / 0.74; border-radius: 12px; }
   .roster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .roster button { border-radius: 12px; padding: 6px 8px; align-items: center; text-align: left; min-width: 0; }
