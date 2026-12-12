@@ -43,6 +43,9 @@ export function defaultData() {
     commute: { log: {}, prep: ['사원증', '노트북·충전기', '지갑·교통카드'], prepDone: { date: ymd(), checked: [] } },
     projects: [],              // { id, name, due, progress, next, createdAt }
     money: { expenses: [], fixed: [], shopping: [] },
+    contacts: [],              // { id, name, relation, birthday:'MM-DD', anniversary:'MM-DD', memo }
+    minutes: {},               // { eventId: { title, date, text } } 회의록
+    briefedOn: '',             // 아침 브리핑을 본 날짜
   };
 }
 

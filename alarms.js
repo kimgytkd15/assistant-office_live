@@ -40,7 +40,7 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
     const offsets = (data.eventAlarms && data.eventAlarms[e.id]) || s.alarmOffsets;
     for (const o of offsets) {
       out.push({
-        id: `ev:${e.id}:${o}:${key}`, at: e.start - o * 60000, agent: 'calendar',
+        id: `ev:${e.id}:${o}:${key}`, at: e.start - o * 60000, agent: 'alerts',
         title: o === 0 ? `지금 시작: ${e.title}` : `${offsetLabel(o).replace(' 전', '')} 뒤: ${e.title}`,
         body: [hmTz(e.start, off), e.location].filter(Boolean).join(' · '),
       });
@@ -51,7 +51,7 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
     // 2) 아침 브리핑
     const first = todays[0];
     out.push({
-      id: `brief:${key}`, at: atTz(key, s.briefing, off), agent: 'calendar',
+      id: `brief:${key}`, at: atTz(key, s.briefing, off), agent: 'chief',
       title: '☀️ 오늘 브리핑',
       body: `일정 ${todays.length}건 · 할 일 ${open.length}건${first ? ` · 첫 일정 ${hmTz(first.start, off)} ${first.title}` : ''}`,
     });
@@ -68,9 +68,22 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
   for (const f of (data.money && data.money.fixed) || []) {
     if (Math.min(Number(f.day), lastDay) === local.getUTCDate()) {
       out.push({
-        id: `fixed:${f.id}:${key}`, at: atTz(key, '09:00', off), agent: 'money',
+        id: `fixed:${f.id}:${key}`, at: atTz(key, '09:00', off), agent: 'bills',
         title: `💳 오늘 납부: ${f.name}`, body: f.amount ? `${Number(f.amount).toLocaleString('ko-KR')}원` : '',
       });
+    }
+  }
+
+  // 5) 생일·기념일 (contacts: { id, name, birthday:'MM-DD', anniversary:'MM-DD', relation })
+  const mmdd = key.slice(5);
+  const tomorrow = ymdTz(nowMs + 86400000, off).slice(5);
+  for (const c of data.contacts || []) {
+    for (const [field, label, emoji] of [['birthday', '생일', '🎂'], ['anniversary', '기념일', '💐']]) {
+      const d = c[field]; if (!d) continue;
+      if (d === mmdd) out.push({ id: `${field}:${c.id}:${key}`, at: atTz(key, '09:00', off), agent: 'contacts',
+        title: `${emoji} 오늘은 ${c.name}님 ${label}이에요`, body: c.relation ? `${c.relation} · 연락 한번 해 보세요` : '연락 한번 해 보세요' });
+      if (d === tomorrow) out.push({ id: `${field}-eve:${c.id}:${key}`, at: atTz(key, '20:00', off), agent: 'contacts',
+        title: `${emoji} 내일은 ${c.name}님 ${label}이에요`, body: '선물이나 메시지를 미리 준비해 볼까요?' });
     }
   }
 

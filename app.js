@@ -1,26 +1,30 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
 import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, state, ctx, load, save, adopt, resizePhoto } from './core.js';
-import { AGENTS, agentById, profile, avatarHTML, statusOf, badgeOf, RENDER, isOverdue, sortItems, dialogueFor } from './agents.js';
-import { portraitURL } from './critter.js';
+import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
-import { createOffice } from './office.js';
+import { createOffice, spritePortrait } from './office.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
 
-// ================= 사무실 (아이소메트릭 캔버스, office.js) =================
+// ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, onClick: showDialog });
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog });
   buildDialog();
+  const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋 브리핑'; b.onclick = startBriefing;
+  $('#office').appendChild(b);
 }
-const paintAgents = () => {}; // 캔버스가 매 프레임 이름·사진을 다시 그림
+const paintAgents = () => {}; // 지도가 매 프레임 이름을 다시 그림
 const say = (id, text, ms) => office?.say(id, text, ms);
 
 function refresh() {
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
-  $('#roster').innerHTML = AGENTS.map((a) => `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${esc(profile(a).name)}</b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('');
+  office?.refresh();
+  const dot = (id) => `<i class="mood mood-${moodOf(id)}"></i>`;
+  $('#roster').innerHTML = DEPTS.map((d) => `<div class="dept">${d.name}</div>` + AGENTS.filter((a) => a.dept === d.id).map((a) =>
+    `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small></b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('')).join('');
   $$('#roster button').forEach((b) => b.onclick = () => showDialog(b.dataset.id));
   $('#nav-badge').textContent = state.data.items.filter((i) => !i.done).length || '';
 }
@@ -69,8 +73,8 @@ function closeAgent() {
   state.selected = null; office?.select(null); $('#agent-panel').hidden = true;
 }
 // ================= 대화창 (타이쿤 스타일) =================
-// 비서를 누르면 사무실 아래쪽에 대화창 + 왼쪽 위로 배경 없는 비서 이미지가 올라옴
-const dlg = { id: null, lines: [], i: 0, typing: null, full: '' };
+// 한 줄마다 말하는 직원이 바뀔 수 있는 대본 [{id, text}] — 비서 클릭, 아침 브리핑, 알림이 모두 같은 창을 씀
+const dlg = { script: [], i: 0, typing: null, full: '', id: null, kind: null, onEnd: null };
 function buildDialog() {
   const el = document.createElement('div');
   el.className = 'vn'; el.id = 'vn'; el.hidden = true;
@@ -79,56 +83,99 @@ function buildDialog() {
       <div class="vn-name"></div>
       <div class="vn-text"></div>
       <div class="vn-next" aria-hidden="true">▼</div>
-      <div class="vn-actions" hidden><button class="vn-btn" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button></div>
+      <div class="vn-actions" hidden></div>
+      <button class="vn-skip" data-act="skip" hidden>건너뛰기 ⏭</button>
     </div>`;
   $('#office').appendChild(el);
   $('.vn-box', el).onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act === 'work') { const id = dlg.id; closeDialog(); return openAgent(id); }
-    if (act === 'close') return closeDialog();
+    if (act === 'work') { const id = dlg.id; endScript(); return openAgent(id); }
+    if (act === 'close' || act === 'skip') return endScript();
     advance();
   };
 }
-function showDialog(id) {
-  const a = agentById(id), p = profile(a);
+function portraitOf(a) { const p = profile(a); return { src: p.cutout || spritePortrait(a, 240), cut: !!p.cutout }; }
+function speaker(id) {
+  const a = agentById(id), p = profile(a), el = $('#vn'), img = $('.vn-portrait', el), pr = portraitOf(a);
+  if (img.dataset.id !== id) {
+    img.dataset.id = id; img.classList.toggle('critter', !pr.cut); img.src = pr.src;
+    img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop');
+  }
+  $('.vn-name', el).textContent = p.name; $('.vn-name', el).style.setProperty('--c', a.color);
+}
+function runScript(script, { kind = 'talk', id = null, onEnd = null } = {}) {
   closeAgent();
-  dlg.id = id; dlg.i = 0;
-  dlg.lines = dialogueFor(a, p.name);
-  const el = $('#vn'); el.hidden = false;
-  const img = $('.vn-portrait', el);
-  img.classList.toggle('critter', !p.cutout);
-  img.src = p.cutout || portraitURL(a, 220, false);
-  img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop'); // 올라오는 애니메이션 재시작
-  $('.vn-name', el).textContent = p.name;
-  $('.vn-name', el).style.setProperty('--c', a.color);
-  state.selected = id; office?.select(id); say(id, '네, 부르셨어요?', 1800);
+  Object.assign(dlg, { script, i: 0, id, kind, onEnd });
+  const el = $('#vn'); el.hidden = false; $('.vn-portrait', el).dataset.id = '';
+  $('.vn-skip', el).hidden = kind === 'talk';
   typeLine();
 }
+function showDialog(id) {
+  if (dlg.kind === 'briefing') return;            // 브리핑 중에는 무시
+  const a = agentById(id), p = profile(a);
+  state.selected = id; office?.select(id); say(id, '네, 부르셨어요?', 1800);
+  runScript(dialogueFor(a, p.name).map((text) => ({ id, text })), { kind: 'talk', id });
+}
 function typeLine() {
-  const el = $('#vn'); const t = $('.vn-text', el);
-  dlg.full = dlg.lines[dlg.i]; let n = 0; t.textContent = '';
+  const el = $('#vn'), t = $('.vn-text', el), line = dlg.script[dlg.i];
+  speaker(line.id); if (dlg.kind !== 'talk') office?.select(line.id);
+  dlg.full = line.text; let n = 0; t.textContent = '';
   $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true;
   clearInterval(dlg.typing);
-  dlg.typing = setInterval(() => {
-    t.textContent = dlg.full.slice(0, ++n);
-    if (n >= dlg.full.length) finishLine();
-  }, 28);
+  dlg.typing = setInterval(() => { t.textContent = dlg.full.slice(0, ++n); if (n >= dlg.full.length) finishLine(); }, 26);
 }
 function finishLine() {
   clearInterval(dlg.typing); dlg.typing = null;
   const el = $('#vn'); $('.vn-text', el).textContent = dlg.full;
-  const last = dlg.i >= dlg.lines.length - 1;
-  $('.vn-next', el).hidden = last; $('.vn-actions', el).hidden = !last;
+  const last = dlg.i >= dlg.script.length - 1, acts = $('.vn-actions', el);
+  $('.vn-next', el).hidden = last; acts.hidden = !last;
+  if (last) acts.innerHTML = dlg.kind === 'talk'
+    ? '<button class="vn-btn" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>'
+    : `${dlg.id ? '<button class="vn-btn" data-act="work">📋 자세히</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">${dlg.kind === 'briefing' ? '브리핑 끝' : '확인'}</button>`;
 }
 function advance() {
-  if (dlg.typing) return finishLine();          // 타자 중이면 한 번에 다 보여 줌
-  if (dlg.i < dlg.lines.length - 1) { dlg.i++; typeLine(); }
+  if (dlg.typing) return finishLine();
+  if (dlg.i < dlg.script.length - 1) { dlg.i++; typeLine(); }
 }
-function closeDialog() {
+function endScript() {
   clearInterval(dlg.typing); dlg.typing = null;
   const el = $('#vn'); if (el) el.hidden = true;
-  if (dlg.id && state.selected === dlg.id && $('#agent-panel').hidden) { state.selected = null; office?.select(null); }
-  dlg.id = null;
+  const cb = dlg.onEnd; Object.assign(dlg, { script: [], kind: null, onEnd: null });
+  if ($('#agent-panel').hidden) { state.selected = null; office?.select(null); }
+  dlg.id = null; cb?.();
+}
+const closeDialog = endScript;
+
+// ---------- 아침 브리핑 (2) ----------
+const BRIEF_ORDER = ['mail', 'calendar', 'tasks', 'project', 'bills', 'contacts', 'route', 'routine'];
+async function startBriefing() {
+  if (!office || dlg.kind === 'briefing') return;
+  closeAgent(); endScript();
+  state.data.briefedOn = ymd(); save();
+  dlg.kind = 'briefing';
+  toast('직원들이 회의실로 모이고 있어요…');
+  await office.briefingStart();
+  const chief = agentById('chief'), cn = profile(chief).name, h = new Date().getHours();
+  const hello = h < 12 ? '좋은 아침입니다! 오늘 브리핑 시작할게요.' : h < 18 ? '오후 브리핑 시작할게요.' : '오늘 하루 정리 브리핑이에요.';
+  const script = [{ id: 'chief', text: `${hello}` }];
+  for (const id of BRIEF_ORDER) { const t = briefLine(id); if (t) script.push({ id, text: t }); }
+  const urgent = AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').map((a) => profile(a).name);
+  script.push({ id: 'chief', text: urgent.length ? `${urgent.join(', ')} 쪽이 급해요. 그것부터 함께 보시죠.` : '급한 건 없어요. 오늘도 잘 부탁드립니다!' });
+  runScript(script, { kind: 'briefing', onEnd: () => office.briefingEnd() });
+}
+
+// ---------- 알림이 오면 담당 직원이 걸어 나옴 (3) ----------
+const alertQueue = []; let alertBusy = false;
+async function alertScene(a) {
+  alertQueue.push(a); if (alertBusy) return; alertBusy = true;
+  while (alertQueue.length) {
+    const x = alertQueue.shift(), id = agentById(x.agent) ? x.agent : 'alerts';
+    if (dlg.kind === 'briefing') { await new Promise((r) => setTimeout(r, 2000)); alertQueue.unshift(x); continue; }
+    endScript(); closeAgent();
+    await office?.alertWalk(id);
+    await new Promise((res) => runScript([{ id, text: x.title }, ...(x.body ? [{ id, text: x.body }] : [])], { kind: 'alert', id, onEnd: () => { office?.alertEnd(id); res(); } }));
+  }
+  alertBusy = false;
 }
 
 const rerenderPanel = () => { if (state.selected && !$('#agent-panel').hidden) RENDER[state.selected]($('#panel-body')); };
@@ -261,7 +308,7 @@ $('#settings-close').onclick = () => $('#settings').close();
 
 // ================= 알림 =================
 async function notify(a, force = false) {
-  say(a.agent, a.title, 6000); toast(a.title);
+  if (!document.hidden && office) alertScene(a); else toast(a.title);
   if (pushOn && !force) return; // 서버 푸시가 같은 알림을 보냄
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const opts = { body: a.body, tag: a.id, icon: 'icons/icon-192.png', badge: 'icons/badge-72.png', data: { url: './' } };
@@ -372,12 +419,15 @@ function startApp() {
   buildOffice(); renderList(); refresh();  setInterval(refresh, 30000); setInterval(checkAlarms, 20000); setTimeout(checkAlarms, 1500);
   const h = new Date().getHours();
   setTimeout(() => say('tasks', h < 12 ? '좋은 아침이에요! ☀️' : h < 18 ? '오후도 힘내세요!' : '오늘 하루 수고 많으셨어요'), 600);
+  // 출근일 아침(6~12시) 첫 실행이면 아침 브리핑 자동 시작
+  const autoBrief = () => { const d = new Date(); if (DEFAULT_SETTINGS && (state.data.settings.workdays || [1, 2, 3, 4, 5]).includes(d.getDay()) && d.getHours() >= 6 && d.getHours() < 12 && state.data.briefedOn !== ymd()) startBriefing(); };
+  if (state.mode !== 'google') setTimeout(autoBrief, 1800);
   if (state.mode === 'google') {
-    Promise.all([ctx.loadMail(), ctx.loadCalendar()]).then(() => { rerenderPanel(); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
+    Promise.all([ctx.loadMail(), ctx.loadCalendar()]).then(() => { refresh(); rerenderPanel(); setTimeout(autoBrief, 800); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
     setInterval(() => Promise.all([ctx.loadMail(), ctx.loadCalendar()]).then(rerenderPanel), 5 * 60000);
   }
 }
-Object.assign(ctx, { addItem, toggleItem, say, refresh, rerenderPanel });
+Object.assign(ctx, { addItem, toggleItem, say, refresh, rerenderPanel, startBriefing, openAgent });
 
 // 로그인 버튼 → Google(Supabase Auth)로 이동 → 돌아오면 resumeSession()이 이어서 처리
 $('#btn-google').onclick = async () => {

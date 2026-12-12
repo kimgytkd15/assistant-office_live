@@ -1,7 +1,7 @@
 // 비서 정의 + 각 비서 정보 패널
 import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
-import { portraitURL } from './critter.js';
+import { spritePortrait } from './office.js';
 
 const S = () => ({ ...DEFAULT_SETTINGS, ...state.data.settings });
 const openItems = () => state.data.items.filter((i) => !i.done);
@@ -9,15 +9,29 @@ export const isOverdue = (i) => !i.done && i.due && i.due < ymd();
 const demoNote = () => (state.mode === 'demo' ? '<span class="pill">데모</span> ' : '');
 const changed = () => { save(); ctx.rerenderPanel(); ctx.refresh(); };
 
+// 직원 17명 (부서별). color=UI 포인트색, body=예비 그림색, look=도트 사람 외형(머리 모양·색, 옷 색)
+export const DEPTS = [
+  { id: 'exec', name: '비서실' }, { id: 'work', name: '업무팀' }, { id: 'admin', name: '총무팀' },
+  { id: 'care', name: '복지팀' }, { id: 'ext', name: '기록·대외' },
+];
 export const AGENTS = [
-  { id: 'mail', body: '#f2958a', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', desk: { x: 12.5, y: 36 } },
-  { id: 'calendar', body: '#8cb3f0', name: '루나', short: '일정', role: '일정·알림 비서', emoji: '📅', color: '#4a6fc4', desk: { x: 37.5, y: 36 } },
-  { id: 'commute', body: '#68c9c3', name: '가영', short: '출퇴근', role: '출퇴근 비서', emoji: '🚇', color: '#3c8c8c', desk: { x: 62.5, y: 36 } },
-  { id: 'tasks', body: '#86cf9a', name: '서연', short: '할 일', role: '할 일 비서', emoji: '✅', color: '#3a8a5c', desk: { x: 87.5, y: 36 } },
-  { id: 'project', body: '#ae9bf0', name: '유정', short: '프로젝트', role: '프로젝트 비서', emoji: '📂', color: '#6a5acd', desk: { x: 12.5, y: 70 } },
-  { id: 'money', body: '#f5c65a', name: '지원', short: '생활비', role: '돈·생활 비서', emoji: '💰', color: '#b8862b', desk: { x: 37.5, y: 70 } },
-  { id: 'routine', body: '#f6a96b', name: '소라', short: '건강', role: '건강·자기계발 비서', emoji: '🌿', color: '#5d9b4a', desk: { x: 62.5, y: 70 } },
-  { id: 'notes', body: '#d39be0', name: '리나', short: '기록', role: '기록 비서', emoji: '📝', color: '#8d5fa8', desk: { x: 87.5, y: 70 } },
+  { id: 'chief', dept: 'exec', name: '은서', short: '비서실장', role: '비서실장', emoji: '👔', color: '#2f3a4f', body: '#8e9bb5', look: { hair: 'bun', hc: '#2b2320', shirt: '#2f3a4f' } },
+  { id: 'mail', dept: 'exec', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', body: '#f2958a', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
+  { id: 'calendar', dept: 'exec', name: '루나', short: '일정', role: '일정 비서', emoji: '📅', color: '#4a6fc4', body: '#8cb3f0', look: { hair: 'bun', hc: '#e9e2cf', shirt: '#2c3e6b' } },
+  { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e9e4d8' } },
+  { id: 'tasks', dept: 'work', name: '서연', short: '할 일', role: '할 일 담당', emoji: '✅', color: '#3a8a5c', body: '#86cf9a', look: { hair: 'long', hc: '#7a4b2a', shirt: '#8d9096' } },
+  { id: 'project', dept: 'work', name: '유정', short: '프로젝트', role: '프로젝트 매니저', emoji: '📂', color: '#6a5acd', body: '#ae9bf0', look: { hair: 'wavy', hc: '#6b3f26', shirt: '#f3b9b4' } },
+  { id: 'minutes', dept: 'work', name: '채원', short: '회의록', role: '회의록 담당', emoji: '🗒️', color: '#2f7f8f', body: '#7cc5cf', look: { hair: 'pony', hc: '#2b2320', shirt: '#cfe3e6' } },
+  { id: 'commute', dept: 'admin', name: '가영', short: '근태', role: '근태 담당', emoji: '🕘', color: '#3c8c8c', body: '#68c9c3', look: { hair: 'short', hc: '#1f1f26', shirt: '#c9b48e' } },
+  { id: 'route', dept: 'admin', name: '수아', short: '출근길', role: '출근길 담당', emoji: '🌤️', color: '#3f88c5', body: '#9cc8ea', look: { hair: 'bob', hc: '#2b2320', shirt: '#9cc8ea' } },
+  { id: 'money', dept: 'admin', name: '지원', short: '지출', role: '지출 관리', emoji: '💰', color: '#b8862b', body: '#f5c65a', look: { hair: 'wavybob', hc: '#1f1f26', shirt: '#2b2b30' } },
+  { id: 'bills', dept: 'admin', name: '민지', short: '납부', role: '납부 담당', emoji: '💳', color: '#9c4f7c', body: '#d99cc0', look: { hair: 'long', hc: '#4a3528', shirt: '#e8d9e3' } },
+  { id: 'shopping', dept: 'admin', name: '예린', short: '구매', role: '구매 담당', emoji: '🛒', color: '#c0603a', body: '#f0a586', look: { hair: 'pony', hc: '#8a5a3c', shirt: '#f6e0b5' } },
+  { id: 'routine', dept: 'care', name: '소라', short: '루틴', role: '루틴 매니저', emoji: '🌿', color: '#5d9b4a', body: '#f6a96b', look: { hair: 'pony', hc: '#d9b06a', shirt: '#b9bcc2' } },
+  { id: 'fitness', dept: 'care', name: '하린', short: '운동', role: '운동 코치', emoji: '🏃', color: '#d04a4a', body: '#f08a8a', look: { hair: 'short', hc: '#3a2f2a', shirt: '#d04a4a' } },
+  { id: 'study', dept: 'care', name: '지아', short: '학습', role: '학습 코치', emoji: '📚', color: '#4b6cb7', body: '#a7b9e6', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e8e1d0' } },
+  { id: 'notes', dept: 'ext', name: '리나', short: '기록', role: '기록 담당', emoji: '📝', color: '#8d5fa8', body: '#d39be0', look: { hair: 'wavy', hc: '#2b2320', shirt: '#efe6d6' } },
+  { id: 'contacts', dept: 'ext', name: '나연', short: '대외협력', role: '대외협력 담당', emoji: '🤝', color: '#b0567a', body: '#e7a1bb', look: { hair: 'bun', hc: '#4a3528', shirt: '#7a2f4c' } },
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
 
@@ -27,6 +41,51 @@ export const agentById = (id) => AGENTS.find((a) => a.id === id);
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 const cut = (t, n = 18) => (t.length > n ? t.slice(0, n) + '…' : t);
 const PERSONA = {
+  chief: {
+    intro: ['비서실장 {name}입니다. 오늘 하루도 잘 부탁드려요.', '{name}입니다. 팀 전체 상황은 제가 정리해 드릴게요.'],
+    time: { morning: ['아침 브리핑 준비됐어요. 회의실에서 뵐까요?'], lunch: ['오전 업무는 순조로웠어요. 점심 맛있게 드세요.'], afternoon: ['오후에도 팀원들이 잘 움직이고 있어요.'], evening: ['오늘 하루 정리는 제가 할게요. 수고 많으셨어요.'], night: ['늦은 시간이에요. 내일 아침에 다시 브리핑할게요.'], weekend: ['주말이니 팀원들도 쉬엄쉬엄 하고 있어요.'] },
+    chat: ['팀원 누구든 눌러서 바로 물어보셔도 돼요.', '급한 일은 빨간 표시로 먼저 보여 드려요.', '아침 브리핑은 제 방에서 언제든 다시 열 수 있어요.', '좋은 팀은 좋은 루틴에서 나와요.'],
+  },
+  alerts: {
+    intro: ['알림 담당 {name}이에요.', '{name}예요. 울려야 할 때 꼭 울려 드릴게요.'],
+    time: { morning: ['오늘 울릴 알림들, 미리 점검해 뒀어요.'], lunch: ['오후 알림도 대기 중이에요.'], afternoon: ['다음 알림까지 차분히 기다리는 중이에요.'], evening: ['퇴근 전 정리 알림도 잊지 않았어요.'], night: ['오늘 알림은 거의 끝났어요.'], weekend: ['주말 알림은 꼭 필요한 것만 울릴게요.'] },
+    chat: ['일정마다 1시간 전·10분 전·정각 중에 골라 켤 수 있어요.', '폰 푸시를 켜 두면 앱을 닫아도 알려 드려요.', '알림이 너무 많으면 말씀하세요. 줄여 드릴게요.', '중요한 알림일수록 담당 직원이 직접 찾아가요.'],
+  },
+  minutes: {
+    intro: ['회의록 담당 {name}입니다.', '{name}이에요. 회의 내용은 제가 받아 적어요.'],
+    time: { morning: ['오늘 회의, 안건부터 적어 둘까요?'], lunch: ['오전 회의 내용 정리해 뒀어요.'], afternoon: ['회의 끝나면 바로 저한테 와 주세요.'], evening: ['오늘 회의에서 나온 할 일, 빠진 거 없죠?'], night: ['회의록은 내일 다시 보면 더 잘 보여요.'], weekend: ['주말엔 회의 없는 게 최고죠.'] },
+    chat: ['회의록에서 "-"로 시작하는 줄은 할 일로 보낼 수 있어요.', '결정 사항과 할 일만 적어도 충분해요.', '회의 끝나고 5분 안에 정리하는 게 비결이에요.', '누가 언제까지 할지 같이 적어 두면 좋아요.'],
+  },
+  route: {
+    intro: ['출근길 담당 {name}이에요!', '{name}입니다. 날씨랑 길은 제가 볼게요.'],
+    time: { morning: ['출근길 날씨부터 확인해 볼까요?', '준비물 하나씩 체크해요!'], lunch: ['오후에 비 소식 있으면 알려 드릴게요.'], afternoon: ['퇴근길도 미리 챙겨 둘게요.'], evening: ['퇴근길 조심히 가세요!'], night: ['내일 아침 준비물 미리 챙겨 두면 편해요.'], weekend: ['주말 나들이 날씨도 봐 드릴 수 있어요.'] },
+    chat: ['집·회사 주소를 넣어 두면 길 안내 버튼이 생겨요.', '강수확률 50% 넘으면 우산 챙기라고 말씀드려요.', '준비물 목록은 매일 아침 새로 시작해요.', '출근 10분 일찍 나서면 하루가 여유로워요.'],
+  },
+  bills: {
+    intro: ['납부 담당 {name}입니다.', '{name}예요. 내야 할 돈은 날짜 맞춰 챙겨요.'],
+    time: { morning: ['오늘 납부할 게 있는지 먼저 볼게요.'], lunch: ['이번 주 납부 일정 확인해 뒀어요.'], afternoon: ['자동이체 안 되는 건 따로 알려 드릴게요.'], evening: ['내일 납부 예정도 미리 볼까요?'], night: ['연체만 없으면 오늘도 성공이에요.'], weekend: ['주말엔 은행 마감이 빨라요. 미리미리!'] },
+    chat: ['고정지출은 납부일 오전 9시에 알려 드려요.', '말일보다 큰 날짜는 그달 말일로 계산해요.', '월세·통신비·구독료를 다 적어 두면 편해요.', '안 쓰는 구독은 과감히 정리해요.'],
+  },
+  shopping: {
+    intro: ['구매 담당 {name}이에요.', '{name}입니다. 살 것 목록은 저한테 맡기세요.'],
+    time: { morning: ['떨어진 생필품 있으면 바로 적어 두세요.'], lunch: ['점심 먹고 장볼 거리 생각나면 알려 주세요.'], afternoon: ['퇴근길에 살 것 정리해 둘게요.'], evening: ['장보러 가기 전에 목록 한번 볼까요?'], night: ['늦은 밤 쇼핑은 장바구니에만!'], weekend: ['주말 장보기 목록 준비됐어요.'] },
+    chat: ['목록대로만 사면 충동구매가 확 줄어요.', '산 건 체크해서 지워 주세요.', '자주 사는 건 미리 넉넉히 적어 두세요.', '할인할 때 생필품을 사 두면 이득이에요.'],
+  },
+  fitness: {
+    intro: ['운동 코치 {name}입니다! 같이 움직여요!', '{name}이에요! 오늘 몸 좀 풀어 볼까요?'],
+    time: { morning: ['아침 스트레칭 5분이면 하루가 달라져요!'], lunch: ['점심 먹고 10분 산책 어때요?'], afternoon: ['한 시간에 한 번은 일어나서 움직여요!'], evening: ['퇴근하고 가볍게 운동 한 판?'], night: ['오늘 못 했으면 내일 아침에 해요. 괜찮아요!'], weekend: ['주말엔 평소보다 조금 더 길게!'] },
+    chat: ['+10분 버튼으로 운동 시간을 쉽게 기록해요.', '일주일 150분이 목표예요!', '계단 오르기도 훌륭한 운동이에요.', '무리하지 말고 꾸준히가 제일이에요.'],
+  },
+  study: {
+    intro: ['학습 코치 {name}예요.', '{name}입니다. 배움은 매일 조금씩!'],
+    time: { morning: ['출근길에 10분 읽기 어때요?'], lunch: ['점심시간 15분, 한 챕터 읽기 딱 좋아요.'], afternoon: ['오늘 배운 것 하나만 메모해 둬요.'], evening: ['자기 전 30분 공부, 오늘도 해 볼까요?'], night: ['졸리면 무리하지 말고 내일 이어서 해요.'], weekend: ['주말엔 미뤄 둔 강의 하나 끝내 봐요.'] },
+    chat: ['공부·독서 시간은 +10분 버튼으로 기록해요.', '매일 20분이 한 달이면 10시간이에요.', '배운 건 바로 설명해 보면 오래가요.', '책은 한 권을 끝까지 읽는 게 중요해요.'],
+  },
+  contacts: {
+    intro: ['대외협력 담당 {name}입니다.', '{name}이에요. 소중한 사람들은 제가 챙겨요.'],
+    time: { morning: ['오늘 생일인 분이 있는지 확인했어요.'], lunch: ['점심 약속 잡을 사람 떠오르세요?'], afternoon: ['오랜만에 연락해 볼 사람 있으세요?'], evening: ['내일 챙길 기념일도 미리 볼게요.'], night: ['안부 문자는 내일 아침에 보내도 좋아요.'], weekend: ['주말엔 가족·친구에게 안부 전해 봐요.'] },
+    chat: ['생일·기념일 당일 아침과 전날 저녁에 알려 드려요.', '관계와 메모를 적어 두면 대화가 쉬워져요.', '짧은 안부 한 줄이 관계를 지켜요.', '선물 아이디어는 메모에 적어 두세요.'],
+  },
   mail: {
     intro: ['안녕하세요, 메일 담당 {name}예요.', '메일함 지킴이 {name}입니다.'],
     time: { morning: ['좋은 아침이에요. 밤사이 온 메일부터 볼까요?', '아침 메일 정리 시간이에요!'], lunch: ['점심 전에 급한 메일만 훑어볼게요.'], afternoon: ['오후 메일도 꼼꼼히 보고 있어요.'], evening: ['퇴근 전에 답장할 건 없는지 볼까요?'], night: ['늦었어요. 메일은 내일 아침에 봐도 괜찮아요.'], weekend: ['주말이에요. 업무 메일은 잠시 쉬어도 돼요.'] },
@@ -98,8 +157,7 @@ const FACTS = {
       return [`${hhmm(l.in)}에 출근하셨어요.`, left > 0 ? `퇴근까지 ${Math.floor(left / 60)}시간 ${left % 60}분 남았어요.` : '퇴근 시간이 지났어요! 퇴근 버튼 잊지 마세요.'];
     }
     if (!s.workdays.includes(new Date().getDay())) return [pickOne(['오늘은 쉬는 날이에요. 출퇴근 기록도 쉬어 가요!', '근무일이 아니에요. 푹 쉬고 재충전해요!'])];
-    const left = state.data.commute.prep.filter((p) => !state.data.commute.prepDone.checked.includes(p));
-    return [left.length ? `아직 출근 전이에요. 챙길 것: ${cut(left.slice(0, 3).join(', '), 24)}.` : '준비물은 다 챙기셨네요! 출근하면 버튼만 눌러 주세요.'];
+    return [`아직 출근 전이에요. 출근 예정은 ${s.workStart}예요.`, `이번 주 근무시간은 ${weekHours().toFixed(1)}시간이에요.`];
   },
   tasks: () => {
     const o = openItems();
@@ -121,17 +179,62 @@ const FACTS = {
   money: () => {
     const t = monthTotal(), m = state.data.money;
     const out = [`이번 달 지출은 ${won(t)}이에요.`];
-    const today = new Date().getDate();
-    const next = [...m.fixed].map((f) => ({ ...f, gap: (Number(f.day) - today + 31) % 31 })).sort((a, b) => a.gap - b.gap)[0];
-    if (next) out.push(next.gap === 0 ? `오늘은 '${cut(next.name, 10)}' 납부일이에요!` : `다음 고정지출은 ${next.gap}일 뒤 '${cut(next.name, 10)}'예요.`);
-    else if (m.shopping.some((s) => !s.done)) out.push(`장보기 목록에 ${m.shopping.filter((s) => !s.done).length}개 남아 있어요.`);
+    const today = m.expenses.filter((e) => e.date === ymd());
+    out.push(today.length ? `오늘은 ${today.length}건, ${won(today.reduce((a, e) => a + Number(e.amount), 0))} 썼어요.` : '오늘은 아직 지출 기록이 없어요.');
     return out;
   },
   routine: () => {
     const r = state.data.routines, left = r.list.filter((x) => !r.checked.includes(x)), h = state.data.health.log[ymd()] || {};
-    const out = [left.length ? `오늘 루틴 ${r.checked.length}/${r.list.length}! '${cut(left[0], 12)}' 남았어요.` : '오늘 루틴 전부 완료! 최고예요!'];
-    if (h.exercise || h.study) out.push(`운동 ${h.exercise || 0}분, 공부 ${h.study || 0}분 기록했어요.`);
-    return out;
+    return [left.length ? `오늘 루틴 ${r.checked.length}/${r.list.length}! '${cut(left[0], 12)}' 남았어요.` : '오늘 루틴 전부 완료! 최고예요!'];
+  },
+  chief: () => {
+    const o = openItems(), od = o.filter(isOverdue).length, up = upcoming().length;
+    const urgent = AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').map((a) => profileName(a));
+    return [`오늘 남은 일 ${o.length}건, 남은 일정 ${up}건, 안 읽은 메일 ${state.mails.length}통이에요.`,
+      urgent.length ? `급한 건 ${cut(urgent.join('·'), 20)} 쪽이에요. 먼저 봐 주세요.` : (od ? `마감 지난 일이 ${od}건 있어요.` : '급한 건 없어요. 순조로워요!')];
+  },
+  alerts: () => {
+    const next = computeAlarms(state.data, state.events).filter((a) => a.at > Date.now());
+    if (!next.length) return ['오늘 남은 알림은 없어요.'];
+    return [`오늘 남은 알림은 ${next.length}개예요.`, `다음은 ${hhmm(next[0].at)}, '${cut(next[0].title, 20)}'이에요.`];
+  },
+  minutes: () => {
+    const ev = state.events.filter((e) => !e.allDay); const mins = Object.values(state.data.minutes || {});
+    const todayMin = mins.filter((m) => m.date === ymd() && m.text?.trim());
+    if (!ev.length) return [mins.length ? `지금까지 회의록 ${mins.length}건을 보관하고 있어요.` : '오늘은 회의가 없어요. 회의록도 쉬어요.'];
+    const next = ev.find((e) => e.end > Date.now());
+    return [`오늘 회의 ${ev.length}건 중 ${todayMin.length}건 회의록을 적었어요.`, next ? `다음은 '${cut(next.title)}' 회의예요. 메모 준비할게요.` : '오늘 회의는 다 끝났어요. 정리만 남았어요.'];
+  },
+  route: () => {
+    const c = state.data.commute, left = c.prep.filter((p) => !c.prepDone.checked.includes(p)), w = state.weather;
+    return [w ? `지금 ${w.text} ${w.temp}°, 강수확률 ${w.rain}%예요.${w.rain >= 50 ? ' 우산 꼭 챙기세요!' : ''}` : '날씨는 제 정보창에서 현재 위치로 확인할 수 있어요.',
+      left.length ? `챙길 것: ${cut(left.slice(0, 3).join(', '), 24)}.` : '준비물은 다 챙기셨어요!'];
+  },
+  bills: () => {
+    const f = state.data.money.fixed; if (!f.length) return ['등록된 고정지출이 없어요. 월세·통신비부터 적어 볼까요?'];
+    const today = new Date().getDate();
+    const next = [...f].map((x) => ({ ...x, gap: (Number(x.day) - today + 31) % 31 })).sort((a, b) => a.gap - b.gap)[0];
+    const total = f.reduce((a, x) => a + Number(x.amount || 0), 0);
+    return [next.gap === 0 ? `오늘은 '${cut(next.name, 10)}' 납부일이에요!` : `다음 납부는 ${next.gap}일 뒤 '${cut(next.name, 10)}'예요.`, `고정지출은 한 달에 ${won(total)}이에요.`];
+  },
+  shopping: () => {
+    const l = state.data.money.shopping.filter((x) => !x.done);
+    return [l.length ? `살 것이 ${l.length}개 있어요: ${cut(l.slice(0, 3).map((x) => x.text).join(', '), 22)}.` : '장보기 목록이 비었어요. 필요한 거 생기면 말씀하세요.'];
+  },
+  fitness: () => {
+    const h = state.data.health.log, t = h[ymd()]?.exercise || 0, wk = weekSum('exercise');
+    return [t ? `오늘 ${t}분 운동하셨어요! 멋져요!` : '오늘은 아직 운동 기록이 없어요.', `이번 주 합계 ${wk}분, 목표 150분까지 ${Math.max(0, 150 - wk)}분 남았어요.`];
+  },
+  study: () => {
+    const t = state.data.health.log[ymd()]?.study || 0, wk = weekSum('study');
+    return [t ? `오늘 ${t}분 공부·독서하셨어요.` : '오늘은 아직 공부 기록이 없어요.', `이번 주 합계 ${wk}분이에요.`];
+  },
+  contacts: () => {
+    const up = upcomingDates(30);
+    if (!state.data.contacts.length) return ['아직 등록된 사람이 없어요. 가족·친구 생일부터 적어 볼까요?'];
+    if (!up.length) return [`${state.data.contacts.length}명을 챙기고 있어요. 한 달 안에는 기념일이 없어요.`];
+    const n = up[0];
+    return [n.days === 0 ? `오늘은 ${n.name}님 ${n.label}이에요! 연락해 보세요.` : `${n.days}일 뒤 ${n.name}님 ${n.label}이에요.`, ...(up.length > 1 ? [`한 달 안에 ${up.length}건 더 있어요.`] : [])];
   },
   notes: () => {
     const n = state.data.notes;
@@ -139,8 +242,30 @@ const FACTS = {
     return [`메모 ${n.length}개를 보관하고 있어요.`, `최근 메모는 '${cut(n[n.length - 1].text.split('\n')[0], 16)}'이에요.`];
   },
 };
+function weekHours() {
+  const now = new Date(), mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
+  let mins = 0;
+  for (const [d, v] of Object.entries(state.data.commute.log)) if (new Date(d + 'T00:00') >= mon && v.in) mins += ((v.out ? new Date(v.out) : (d === ymd() ? now : new Date(v.in))) - new Date(v.in)) / 60000;
+  return mins / 60;
+}
+function weekSum(k) {
+  let t = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); t += state.data.health.log[ymd(d)]?.[k] || 0; } return t;
+}
+// 앞으로 n일 안의 생일·기념일 [{name, label, days}]
+export function upcomingDates(n) {
+  const out = [], base = new Date(ymd() + 'T00:00');
+  for (const c of state.data.contacts || []) for (const [f, label] of [['birthday', '생일'], ['anniversary', '기념일']]) {
+    if (!c[f]) continue; const [m, d] = c[f].split('-').map(Number);
+    let t = new Date(base.getFullYear(), m - 1, d); if (t < base) t = new Date(base.getFullYear() + 1, m - 1, d);
+    const days = Math.round((t - base) / 86400000); if (days <= n) out.push({ name: c.name, label, days, id: c.id });
+  }
+  return out.sort((a, b) => a.days - b.days);
+}
+const profileName = (a) => state.data.agentProfiles[a.id]?.name || a.name;
 const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
 const withName = (t, name) => t.replace(/\{name\}(이에요|예요)/, name + (hasBatchim(name) ? '이에요' : '예요')).replace(/\{name\}/g, name);
+// 아침 브리핑에서 담당자가 말할 한 줄
+export const briefLine = (id) => (FACTS[id] ? FACTS[id]()[0] : '');
 const introduced = new Set(); // 오늘 이미 자기소개한 비서
 export function dialogueFor(a, name) {
   const P = PERSONA[a.id], key = a.id + ymd();
@@ -159,7 +284,7 @@ export function avatarHTML(a, cls = 'av') {
   const p = profile(a);
   return p.photo
     ? `<span class="${cls}"><img src="${esc(p.photo)}" alt="" /></span>`
-    : `<span class="${cls} portrait"><img src="${portraitURL(a)}" alt="" /></span>`;
+    : `<span class="${cls} portrait"><img src="${spritePortrait(a)}" alt="" /></span>`;
 }
 
 // ---------- 상태 문구 / 배지 ----------
@@ -193,31 +318,235 @@ function routineStatus() {
   return left ? `오늘 루틴 ${left}개 남음` : '오늘 루틴 완료 🌿';
 }
 
+const nextAlarm = () => computeAlarms(state.data, state.events).find((a) => a.at > Date.now());
+const minsTo = (t) => Math.round((t - Date.now()) / 60000);
+const isWorkday = () => S().workdays.includes(new Date().getDay());
+const fixedGap = () => { const t = new Date().getDate(); const g = state.data.money.fixed.map((f) => (Number(f.day) - t + 31) % 31); return g.length ? Math.min(...g) : 99; };
+
 const STATUS = {
+  chief: () => { const u = AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').length; return u ? `급한 담당 ${u}곳` : '팀 전체 순조로움'; },
   mail: () => (state.mails.length ? `안 읽은 메일 ${state.mails.length}통` : '메일함 정리 완료'),
   calendar: calendarStatus,
-  commute: commuteStatus,
+  alerts: () => { const n = nextAlarm(); return n ? `다음 알림 ${hhmm(n.at)}` : '오늘 남은 알림 없음'; },
   tasks: taskStatus,
   project: projectStatus,
+  minutes: () => { const n = state.events.filter((e) => !e.allDay && e.end > Date.now())[0]; return n ? `다음 회의 '${n.title}'` : `회의록 ${Object.keys(state.data.minutes || {}).length}건`; },
+  commute: commuteStatus,
+  route: () => { const c = state.data.commute, l = c.prep.length - c.prepDone.checked.length; return state.weather ? `${state.weather.text} ${state.weather.temp}° · 준비물 ${l}개` : `준비물 ${l}개 남음`; },
   money: () => `이번 달 지출 ${won(monthTotal())}`,
+  bills: () => { const g = fixedGap(); return g === 99 ? '고정지출 미등록' : g === 0 ? '오늘 납부일!' : `다음 납부 ${g}일 뒤`; },
+  shopping: () => { const n = state.data.money.shopping.filter((x) => !x.done).length; return n ? `살 것 ${n}개` : '장보기 목록 비어 있음'; },
   routine: routineStatus,
+  fitness: () => `이번 주 운동 ${weekSum('exercise')}분`,
+  study: () => `이번 주 공부 ${weekSum('study')}분`,
   notes: () => `메모 ${state.data.notes.length}개 보관 중`,
+  contacts: () => { const u = upcomingDates(30)[0]; return u ? (u.days ? `${u.days}일 뒤 ${u.name}님 ${u.label}` : `오늘 ${u.name}님 ${u.label}!`) : `${state.data.contacts.length}명 챙기는 중`; },
 };
 const BADGE = {
+  chief: () => AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').length,
   mail: () => state.mails.length,
   calendar: () => upcoming().length,
-  commute: () => (todayLog().in ? 0 : state.data.commute.prep.length - state.data.commute.prepDone.checked.length),
+  alerts: () => computeAlarms(state.data, state.events).filter((a) => a.at > Date.now() && a.at - Date.now() < 3600000).length,
   tasks: () => openItems().length,
   project: () => state.data.projects.filter((p) => p.due && p.progress < 100 && daysLeft(p.due) <= 3).length,
-  money: () => state.data.money.shopping.filter((s) => !s.done).length,
+  minutes: () => 0,
+  commute: () => (isWorkday() && !todayLog().in && new Date().getHours() < 12 ? 1 : 0),
+  route: () => (todayLog().in ? 0 : state.data.commute.prep.length - state.data.commute.prepDone.checked.length),
+  money: () => 0,
+  bills: () => (fixedGap() <= 3 ? state.data.money.fixed.filter((f) => (Number(f.day) - new Date().getDate() + 31) % 31 <= 3).length : 0),
+  shopping: () => state.data.money.shopping.filter((s) => !s.done).length,
   routine: () => state.data.routines.list.length - state.data.routines.checked.length,
+  fitness: () => 0,
+  study: () => 0,
   notes: () => 0,
+  contacts: () => upcomingDates(7).length,
 };
 export const statusOf = (id) => STATUS[id]();
 export const badgeOf = (id) => BADGE[id]();
 
+// ---------- 사무실 상황판: 기분(색 링)과 있을 곳 ----------
+// mood: 'urgent'(빨강) | 'busy'(주황) | 'idle'(초록)
+export function moodOf(id) {
+  const h = new Date().getHours();
+  switch (id) {
+    case 'chief': return 'busy';
+    case 'mail': return state.mails.length >= 10 ? 'urgent' : state.mails.length ? 'busy' : 'idle';
+    case 'calendar': { const n = upcoming()[0]; return n && minsTo(n.start) <= 15 ? 'urgent' : n ? 'busy' : 'idle'; }
+    case 'alerts': { const n = nextAlarm(); return n && minsTo(n.at) <= 10 ? 'urgent' : n && minsTo(n.at) <= 60 ? 'busy' : 'idle'; }
+    case 'tasks': { const o = openItems(); return o.some(isOverdue) ? 'urgent' : o.length ? 'busy' : 'idle'; }
+    case 'project': return BADGE.project() ? 'urgent' : state.data.projects.some((p) => p.progress < 100) ? 'busy' : 'idle';
+    case 'minutes': { const n = state.events.find((e) => !e.allDay && e.end > Date.now()); return n && minsTo(n.start) <= 15 ? 'busy' : 'idle'; }
+    case 'commute': return BADGE.commute() ? 'busy' : todayLog().in && !todayLog().out ? 'busy' : 'idle';
+    case 'route': return BADGE.route() && h < 11 && isWorkday() ? 'busy' : 'idle';
+    case 'money': return 'idle';
+    case 'bills': { const g = fixedGap(); return g === 0 ? 'urgent' : g <= 3 ? 'busy' : 'idle'; }
+    case 'shopping': return BADGE.shopping() ? 'busy' : 'idle';
+    case 'routine': return BADGE.routine() ? 'busy' : 'idle';
+    case 'fitness': return !state.data.health.log[ymd()]?.exercise && h >= 17 ? 'busy' : 'idle';
+    case 'study': return !state.data.health.log[ymd()]?.study && h >= 19 ? 'busy' : 'idle';
+    case 'notes': return 'idle';
+    case 'contacts': { const u = upcomingDates(7)[0]; return u && u.days === 0 ? 'urgent' : u ? 'busy' : 'idle'; }
+    default: return 'idle';
+  }
+}
+// place: 'desk' | 'meeting' | 'reception' | 'entrance' | 'chiefroom' | 'break'
+export function placeOf(id) {
+  if (id === 'chief') return 'chiefroom';
+  if (id === 'contacts') return 'reception';
+  if ((id === 'calendar' || id === 'minutes')) { const n = upcoming().find((e) => !e.allDay); if (n && minsTo(n.start) <= 45) return 'meeting'; }
+  if (id === 'commute' && BADGE.commute()) return 'entrance';
+  return moodOf(id) === 'idle' ? 'break' : 'desk';
+}
+
 // ---------- 패널 렌더러 ----------
 export const RENDER = {
+  // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
+  chief(el) {
+    const row = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} · ${esc(a.short)}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.chief().join(' '))}</div>
+      <div class="inline"><button class="btn btn-primary grow" data-act="brief">📋 아침 브리핑 시작</button></div>
+      ${DEPTS.map((d) => `<h4>${d.name}</h4><ul class="row-list check">${AGENTS.filter((a) => a.dept === d.id && a.id !== 'chief').map(row).join('')}</ul>`).join('')}
+      <div class="s muted">● 빨강: 급함 · 주황: 처리 중 · 초록: 여유</div>`;
+    $('[data-act=brief]', el).onclick = () => ctx.startBriefing?.();
+    $$('[data-go]', el).forEach((li) => li.onclick = () => ctx.openAgent?.(li.dataset.go));
+  },
+
+  // ---- 알림 담당: 오늘 알림 목록 + 기본 알림 시점 ----
+  alerts(el) {
+    const s = S(), now = Date.now(), all = computeAlarms(state.data, state.events);
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.alerts().join(' '))}</div>
+      <h4>오늘 알림</h4>
+      <ul class="row-list">${all.map((a) => `<li class="${a.at < now ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">오늘 알림 없음</li>'}</ul>
+      <h4>일정 기본 알림 시점</h4>
+      <div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${s.alarmOffsets.includes(o) ? 'on' : ''}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>
+      <div class="s muted">일정마다 따로 바꾸려면 일정 비서(${esc(profileName(agentById('calendar')))})에게 가 보세요. 폰 푸시는 ⚙️ 설정에서 켭니다.</div>`;
+    $$('[data-off]', el).forEach((b) => b.onclick = () => {
+      const o = +b.dataset.off, cur = new Set(S().alarmOffsets); cur.has(o) ? cur.delete(o) : cur.add(o);
+      state.data.settings.alarmOffsets = [...cur].sort((x, y) => y - x); changed();
+    });
+  },
+
+  // ---- 회의록 담당: 오늘 일정별 회의 메모 → 할 일 ----
+  minutes(el) {
+    const ev = state.events.filter((e) => !e.allDay), mins = state.data.minutes;
+    const past = Object.entries(mins).filter(([id, m]) => !ev.some((e) => e.id === id) && m.text?.trim()).sort((a, b) => b[1].date.localeCompare(a[1].date)).slice(0, 5);
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.minutes().join(' '))}</div>
+      <h4>오늘 회의</h4>
+      ${ev.map((e) => `<div class="row-list"><li class="col"><div class="rowline"><div class="time">${hhmm(e.start)}</div><div class="main"><div class="t">${esc(e.title)}</div></div></div>
+        <textarea class="field memo" data-min="${esc(e.id)}" placeholder="결정 사항과 할 일을 적어 주세요. '-'로 시작하는 줄은 할 일로 보낼 수 있어요.">${esc(mins[e.id]?.text || '')}</textarea>
+        <div class="inline"><button class="btn btn-small" data-send="${esc(e.id)}">'-' 줄을 할 일로</button></div></li></div>`).join('') || '<div class="empty">오늘은 회의가 없어요</div>'}
+      <h4>지난 회의록</h4>
+      <ul class="row-list">${past.map(([, m]) => `<li><div class="time">${esc(m.date.slice(5))}</div><div class="main"><div class="t">${esc(m.title)}</div><div class="s">${esc(m.text.split('\n')[0])}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
+    $$('[data-min]', el).forEach((t) => t.onchange = () => {
+      const e = ev.find((x) => x.id === t.dataset.min); mins[e.id] = { title: e.title, date: ymd(new Date(e.start)), text: t.value }; save();
+    });
+    $$('[data-send]', el).forEach((b) => b.onclick = () => {
+      const e = ev.find((x) => x.id === b.dataset.send), t = $(`[data-min="${CSS.escape(e.id)}"]`, el).value;
+      mins[e.id] = { title: e.title, date: ymd(new Date(e.start)), text: t };
+      const lines = t.split('\n').map((l) => l.trim()).filter((l) => /^[-•*]/.test(l)).map((l) => l.replace(/^[-•*]\s*/, '')).filter(Boolean);
+      if (!lines.length) return toast("'-'로 시작하는 줄이 없어요");
+      lines.forEach((l) => ctx.addItem({ type: 'todo', title: `[${e.title}] ${l}`, source: 'minutes' }));
+      ctx.say('minutes', `할 일 ${lines.length}건 보냈어요!`);
+    });
+  },
+
+  // ---- 출근길 담당: 준비물·날씨·길 안내 ----
+  route(el) {
+    const c = state.data.commute, s = S(), w = state.weather, route = s.home && s.office;
+    const g = (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=transit`;
+    const k = (o, d) => `https://map.kakao.com/?sName=${encodeURIComponent(o)}&eName=${encodeURIComponent(d)}`;
+    el.innerHTML = `
+      <h4>오늘 날씨</h4>
+      ${w ? `<div class="say">${esc(w.text)} <b>${w.temp}°</b> (최저 ${w.min}° / 최고 ${w.max}°) · 강수확률 ${w.rain}%${w.rain >= 50 ? '<br>☔ 우산 챙기세요!' : ''}</div>`
+          : '<button class="btn btn-small" data-act="weather">📍 현재 위치 날씨 보기</button>'}
+      <h4>출근 준비 체크 (매일 초기화)</h4>
+      <ul class="row-list check">${c.prep.map((t, i) => `
+        <li class="${c.prepDone.checked.includes(t) ? 'on' : ''}" data-p="${i}"><span>${c.prepDone.checked.includes(t) ? '✅' : '⬜'}</span>
+        <div class="main"><div class="t">${esc(t)}</div></div><button class="btn btn-small btn-ghost" data-pdel="${i}">✕</button></li>`).join('')}</ul>
+      <div class="inline"><input class="field grow" id="prep-in" placeholder="준비물 추가" /><button class="btn btn-small" data-act="padd">추가</button></div>
+      <h4>출퇴근 길 안내</h4>
+      ${route ? `<div class="inline">
+          <a class="btn btn-small" href="${k(s.home, s.office)}" target="_blank" rel="noopener">카카오맵 출근길</a>
+          <a class="btn btn-small" href="${k(s.office, s.home)}" target="_blank" rel="noopener">카카오맵 퇴근길</a>
+          <a class="btn btn-small btn-ghost" href="${g(s.home, s.office)}" target="_blank" rel="noopener">구글 지도</a></div>`
+        : '<div class="empty">⚙️ 설정에서 집·회사 주소를 넣으면 길 안내 버튼이 생겨요.</div>'}`;
+    const act = (n, f) => { const b = $(`[data-act=${n}]`, el); if (b) b.onclick = f; };
+    act('padd', () => { const v = $('#prep-in', el).value.trim(); if (v && !c.prep.includes(v)) { c.prep.push(v); changed(); } });
+    act('weather', () => loadWeather());
+    $$('[data-p]', el).forEach((li) => li.onclick = (e) => {
+      if (e.target.closest('[data-pdel]')) return;
+      const t = c.prep[+li.dataset.p]; const ch = c.prepDone.checked;
+      c.prepDone.checked = ch.includes(t) ? ch.filter((x) => x !== t) : [...ch, t]; changed();
+    });
+    $$('[data-pdel]', el).forEach((b) => b.onclick = () => { c.prep.splice(+b.dataset.pdel, 1); changed(); });
+  },
+
+  // ---- 납부 담당: 고정지출 ----
+  bills(el) {
+    const m = state.data.money, today = new Date().getDate();
+    const list = [...m.fixed].map((f) => ({ ...f, gap: (Number(f.day) - today + 31) % 31 })).sort((a, b) => a.gap - b.gap);
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.bills().join(' '))}</div>
+      <h4>고정지출 (납부일 오전 9시에 알림)</h4>
+      <ul class="row-list">${list.map((f) => `<li><div class="time">${f.day}일</div><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${f.amount ? won(f.amount) + ' · ' : ''}${f.gap === 0 ? '<b style="color:var(--danger)">오늘</b>' : `${f.gap}일 뒤`}</div></div><button class="btn btn-small btn-ghost" data-fdel="${f.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+      <div class="inline"><input class="field grow" id="fx-name" placeholder="예: 월세, 통신비" /><input class="field" style="width:64px" type="number" min="1" max="31" id="fx-day" placeholder="일" />
+        <input class="field" style="width:100px" type="number" id="fx-amt" placeholder="금액" /><button class="btn btn-small" data-act="fx">추가</button></div>`;
+    $('[data-act=fx]', el).onclick = () => {
+      const name = $('#fx-name', el).value.trim(); const day = Number($('#fx-day', el).value);
+      if (!name || !(day >= 1 && day <= 31)) return toast('이름과 납부일(1~31)을 입력해 주세요');
+      m.fixed.push({ id: uid(), name, day, amount: Number($('#fx-amt', el).value) || 0 }); changed();
+    };
+    $$('[data-fdel]', el).forEach((b) => b.onclick = () => { m.fixed = m.fixed.filter((x) => x.id !== b.dataset.fdel); changed(); });
+  },
+
+  // ---- 구매 담당: 장보기 ----
+  shopping(el) {
+    const m = state.data.money;
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.shopping().join(' '))}</div>
+      <ul class="row-list check">${m.shopping.map((s) => `<li class="${s.done ? 'on' : ''}" data-sh="${s.id}"><span>${s.done ? '✅' : '⬜'}</span><div class="main"><div class="t">${esc(s.text)}</div></div><button class="btn btn-small btn-ghost" data-shdel="${s.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+      <div class="inline"><input class="field grow" id="sh-in" placeholder="살 것" /><button class="btn btn-small" data-act="sh">추가</button>
+      <button class="btn btn-small btn-ghost" data-act="clear">산 것 지우기</button></div>`;
+    $('[data-act=sh]', el).onclick = () => { const t = $('#sh-in', el).value.trim(); if (t) { m.shopping.push({ id: uid(), text: t, done: false }); changed(); } };
+    $('#sh-in', el).onkeydown = (e) => { if (e.key === 'Enter') $('[data-act=sh]', el).click(); };
+    $('[data-act=clear]', el).onclick = () => { m.shopping = m.shopping.filter((x) => !x.done); changed(); };
+    $$('[data-sh]', el).forEach((li) => li.onclick = (e) => {
+      if (e.target.closest('[data-shdel]')) return;
+      const s = m.shopping.find((x) => x.id === li.dataset.sh); s.done = !s.done; changed();
+    });
+    $$('[data-shdel]', el).forEach((b) => b.onclick = () => { m.shopping = m.shopping.filter((x) => x.id !== b.dataset.shdel); changed(); });
+  },
+
+  // ---- 운동 코치 / 학습 코치: 시간 기록 + 7일 막대 ----
+  fitness(el) { logPanel(el, 'exercise', '운동', '🏃', 'fitness'); },
+  study(el) { logPanel(el, 'study', '공부·독서', '📚', 'study'); },
+
+  // ---- 대외협력: 연락처·생일·기념일 ----
+  contacts(el) {
+    const cs = state.data.contacts, up = upcomingDates(60);
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.contacts().join(' '))}</div>
+      <h4>다가오는 날 (60일)</h4>
+      <ul class="row-list">${up.map((u) => `<li><div class="time">${u.days ? 'D-' + u.days : '오늘'}</div><div class="main"><div class="t">${esc(u.name)}님 ${u.label}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+      <h4>챙기는 사람 (${cs.length})</h4>
+      <ul class="row-list">${cs.map((c) => `<li><div class="main"><div class="t">${esc(c.name)} <span class="muted">${esc(c.relation || '')}</span></div><div class="s">${c.birthday ? '🎂 ' + esc(c.birthday) : ''} ${c.anniversary ? '💐 ' + esc(c.anniversary) : ''} ${esc(c.memo || '')}</div></div><button class="btn btn-small btn-ghost" data-cdel="${c.id}">✕</button></li>`).join('') || '<li class="empty">아직 없어요</li>'}</ul>
+      <h4>새 사람 추가</h4>
+      <div class="grid2"><input class="field" id="ct-name" placeholder="이름" /><input class="field" id="ct-rel" placeholder="관계 (예: 친구, 고객)" />
+        <label class="lbl">생일<input class="field" type="date" id="ct-bd" /></label><label class="lbl">기념일<input class="field" type="date" id="ct-an" /></label></div>
+      <input class="field" id="ct-memo" placeholder="메모 (선물 아이디어 등)" style="width:100%;margin-top:6px" />
+      <div class="inline end"><button class="btn btn-small btn-primary" data-act="add">추가</button></div>
+      <div class="s muted">생일·기념일 당일 오전 9시, 전날 오후 8시에 알려 드려요. 연도는 저장하지 않아요.</div>`;
+    $('[data-act=add]', el).onclick = () => {
+      const name = $('#ct-name', el).value.trim(); if (!name) return toast('이름을 입력해 주세요');
+      const md = (v) => (v ? v.slice(5) : '');
+      cs.push({ id: uid(), name, relation: $('#ct-rel', el).value.trim(), birthday: md($('#ct-bd', el).value), anniversary: md($('#ct-an', el).value), memo: $('#ct-memo', el).value.trim() });
+      changed(); ctx.say('contacts', `${name}님, 잘 챙길게요!`);
+    };
+    $$('[data-cdel]', el).forEach((b) => b.onclick = () => { if (!confirm('삭제할까요?')) return; state.data.contacts = cs.filter((x) => x.id !== b.dataset.cdel); changed(); });
+  },
   mail(el) {
     const m = state.mails;
     el.innerHTML = `
@@ -239,7 +568,6 @@ export const RENDER = {
 
   calendar(el) {
     const ev = state.events; const now = Date.now(); const s = S();
-    const alarms = computeAlarms(state.data, ev).filter((a) => a.at > now).slice(0, 6);
     el.innerHTML = `
       <div class="say">${demoNote()}${state.eventError ? esc(state.eventError) : !state.eventsLoaded ? '캘린더를 확인하고 있어요…'
         : ev.length ? `오늘 일정 <b>${ev.length}건</b>. ${esc(calendarStatus())}.` : '오늘은 일정이 없어요.'}</div>
@@ -253,8 +581,6 @@ export const RENDER = {
           ${e.allDay ? '' : `<div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${offs.includes(o) ? 'on' : ''}" data-ev="${esc(e.id)}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>`}
         </li>`;
       }).join('') || '<li class="empty">없음</li>'}</ul>
-      <h4>다가오는 알림</h4>
-      <ul class="row-list">${alarms.map((a) => `<li><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">오늘 남은 알림 없음</li>'}</ul>
       <div class="inline"><button class="btn btn-small" data-act="refresh">새로고침</button>
       <a class="btn btn-small btn-ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">캘린더 열기</a></div>`;
     $$('[data-prep]', el).forEach((b) => b.onclick = () => {
@@ -278,10 +604,6 @@ export const RENDER = {
     for (const [d, v] of Object.entries(c.log)) {
       if (new Date(d + 'T00:00') >= mon && v.in) mins += ((v.out ? new Date(v.out) : (d === ymd() ? now : new Date(v.in))) - new Date(v.in)) / 60000;
     }
-    const w = state.weather;
-    const route = s.home && s.office;
-    const g = (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=transit`;
-    const k = (o, d) => `https://map.kakao.com/?sName=${encodeURIComponent(o)}&eName=${encodeURIComponent(d)}`;
     el.innerHTML = `
       <div class="say">${esc(commuteStatus())}</div>
       <div class="stats">
@@ -292,33 +614,11 @@ export const RENDER = {
       <div class="inline">
         ${!l.in ? '<button class="btn btn-primary grow" data-act="in">🏢 출근하기</button>' : !l.out ? '<button class="btn btn-primary grow" data-act="out">🏠 퇴근하기</button>' : '<button class="btn grow" data-act="undo">퇴근 기록 취소</button>'}
       </div>
-      <h4>출근 준비 체크 (매일 초기화)</h4>
-      <ul class="row-list check">${c.prep.map((t, i) => `
-        <li class="${c.prepDone.checked.includes(t) ? 'on' : ''}" data-p="${i}"><span>${c.prepDone.checked.includes(t) ? '✅' : '⬜'}</span>
-        <div class="main"><div class="t">${esc(t)}</div></div><button class="btn btn-small btn-ghost" data-pdel="${i}">✕</button></li>`).join('')}</ul>
-      <div class="inline"><input class="field grow" id="prep-in" placeholder="준비물 추가" /><button class="btn btn-small" data-act="padd">추가</button></div>
-      <h4>오늘 날씨</h4>
-      ${w ? `<div class="say">${esc(w.text)} <b>${w.temp}°</b> (최저 ${w.min}° / 최고 ${w.max}°) · 강수확률 ${w.rain}%${w.rain >= 50 ? '<br>☔ 우산 챙기세요!' : ''}</div>`
-          : '<button class="btn btn-small" data-act="weather">📍 현재 위치 날씨 보기</button>'}
-      <h4>출퇴근 길 안내</h4>
-      ${route ? `<div class="inline">
-          <a class="btn btn-small" href="${k(s.home, s.office)}" target="_blank" rel="noopener">카카오맵 출근길</a>
-          <a class="btn btn-small" href="${k(s.office, s.home)}" target="_blank" rel="noopener">카카오맵 퇴근길</a>
-          <a class="btn btn-small btn-ghost" href="${g(s.home, s.office)}" target="_blank" rel="noopener">구글 지도</a></div>`
-        : '<div class="empty">설정에서 집·회사 주소를 넣으면 길 안내 버튼이 생겨요.</div>'}
       <div class="s muted">퇴근 ${s.leaveReminder}분 전(${s.workEnd} 기준)에 남은 할 일 정리 알림을 보내요.</div>`;
     const act = (n, f) => { const b = $(`[data-act=${n}]`, el); if (b) b.onclick = f; };
     act('in', () => { c.log[ymd()] = { in: new Date().toISOString() }; changed(); ctx.say('commute', '좋은 하루 보내세요! 🏢'); });
     act('out', () => { c.log[ymd()].out = new Date().toISOString(); changed(); ctx.say('commute', '오늘도 수고 많으셨어요 🏠'); });
     act('undo', () => { delete c.log[ymd()].out; changed(); });
-    act('padd', () => { const v = $('#prep-in', el).value.trim(); if (v && !c.prep.includes(v)) { c.prep.push(v); changed(); } });
-    act('weather', () => loadWeather());
-    $$('[data-p]', el).forEach((li) => li.onclick = (e) => {
-      if (e.target.closest('[data-pdel]')) return;
-      const t = c.prep[+li.dataset.p]; const ch = c.prepDone.checked;
-      c.prepDone.checked = ch.includes(t) ? ch.filter((x) => x !== t) : [...ch, t]; changed();
-    });
-    $$('[data-pdel]', el).forEach((b) => b.onclick = () => { c.prep.splice(+b.dataset.pdel, 1); changed(); });
   },
 
   tasks(el) {
@@ -390,51 +690,25 @@ export const RENDER = {
       <div class="inline"><input class="field" style="width:110px" type="number" inputmode="numeric" id="ex-amt" placeholder="금액" />
         <select class="field" id="ex-cat">${cats.map((c) => `<option>${c}</option>`).join('')}</select>
         <input class="field grow" id="ex-memo" placeholder="메모" /><button class="btn btn-small btn-primary" data-act="ex">기록</button></div>
-      <ul class="row-list">${month.slice(-6).reverse().map((e) => `<li><div class="time">${esc(e.date.slice(5))}</div><div class="main"><div class="t">${won(e.amount)} · ${esc(e.cat)}</div><div class="s">${esc(e.memo)}</div></div><button class="btn btn-small btn-ghost" data-exdel="${e.id}">✕</button></li>`).join('') || '<li class="empty">이번 달 기록 없음</li>'}</ul>
-      <h4>고정지출 (납부일 오전 9시에 알림)</h4>
-      <ul class="row-list">${m.fixed.map((f) => `<li><div class="time">${f.day}일</div><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${f.amount ? won(f.amount) : ''}</div></div><button class="btn btn-small btn-ghost" data-fdel="${f.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
-      <div class="inline"><input class="field grow" id="fx-name" placeholder="예: 월세, 통신비" /><input class="field" style="width:64px" type="number" min="1" max="31" id="fx-day" placeholder="일" />
-        <input class="field" style="width:100px" type="number" id="fx-amt" placeholder="금액" /><button class="btn btn-small" data-act="fx">추가</button></div>
-      <h4>장보기 목록</h4>
-      <ul class="row-list check">${m.shopping.map((s) => `<li class="${s.done ? 'on' : ''}" data-sh="${s.id}"><span>${s.done ? '✅' : '⬜'}</span><div class="main"><div class="t">${esc(s.text)}</div></div><button class="btn btn-small btn-ghost" data-shdel="${s.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
-      <div class="inline"><input class="field grow" id="sh-in" placeholder="살 것" /><button class="btn btn-small" data-act="sh">추가</button></div>`;
+      <ul class="row-list">${month.slice(-8).reverse().map((e) => `<li><div class="time">${esc(e.date.slice(5))}</div><div class="main"><div class="t">${won(e.amount)} · ${esc(e.cat)}</div><div class="s">${esc(e.memo)}</div></div><button class="btn btn-small btn-ghost" data-exdel="${e.id}">✕</button></li>`).join('') || '<li class="empty">이번 달 기록 없음</li>'}</ul>
+`;
     $('[data-act=ex]', el).onclick = () => {
       const amount = Number($('#ex-amt', el).value); if (!amount) return toast('금액을 입력해 주세요');
       m.expenses.push({ id: uid(), date: ymd(), amount, cat: $('#ex-cat', el).value, memo: $('#ex-memo', el).value.trim() }); changed();
     };
-    $('[data-act=fx]', el).onclick = () => {
-      const name = $('#fx-name', el).value.trim(); const day = Number($('#fx-day', el).value);
-      if (!name || !(day >= 1 && day <= 31)) return toast('이름과 납부일(1~31)을 입력해 주세요');
-      m.fixed.push({ id: uid(), name, day, amount: Number($('#fx-amt', el).value) || 0 }); changed();
-    };
-    $('[data-act=sh]', el).onclick = () => { const t = $('#sh-in', el).value.trim(); if (t) { m.shopping.push({ id: uid(), text: t, done: false }); changed(); } };
     $$('[data-exdel]', el).forEach((b) => b.onclick = () => { m.expenses = m.expenses.filter((x) => x.id !== b.dataset.exdel); changed(); });
-    $$('[data-fdel]', el).forEach((b) => b.onclick = () => { m.fixed = m.fixed.filter((x) => x.id !== b.dataset.fdel); changed(); });
-    $$('[data-sh]', el).forEach((li) => li.onclick = (e) => {
-      if (e.target.closest('[data-shdel]')) return;
-      const s = m.shopping.find((x) => x.id === li.dataset.sh); s.done = !s.done; changed();
-    });
-    $$('[data-shdel]', el).forEach((b) => b.onclick = () => { m.shopping = m.shopping.filter((x) => x.id !== b.dataset.shdel); changed(); });
   },
 
   routine(el) {
     const r = state.data.routines; const h = state.data.health.log;
-    const t = h[ymd()] || { exercise: 0, study: 0 };
-    const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return ymd(d); });
-    const max = Math.max(60, ...days.map((d) => (h[d]?.exercise || 0) + (h[d]?.study || 0)));
     el.innerHTML = `
-      <div class="say">오늘 루틴 <b>${r.checked.length}/${r.list.length}</b> · 운동 <b>${t.exercise}분</b> · 공부·독서 <b>${t.study}분</b></div>
+      <div class="say">오늘 루틴 <b>${r.checked.length}/${r.list.length}</b>${r.checked.length === r.list.length && r.list.length ? ' · 완벽해요! 🌿' : ''}</div>
       <h4>매일 루틴</h4>
       <ul class="row-list check">${r.list.map((x, i) => `
         <li class="${r.checked.includes(x) ? 'on' : ''}" data-r="${i}"><span>${r.checked.includes(x) ? '✅' : '⬜'}</span>
         <div class="main"><div class="t">${esc(x)}</div></div><button class="btn btn-small btn-ghost" data-rdel="${i}">✕</button></li>`).join('') || '<li class="empty">루틴을 추가해 보세요</li>'}</ul>
       <div class="inline"><input class="field grow" id="rt-in" placeholder="새 루틴 (예: 영양제 먹기)" /><button class="btn btn-small" data-act="radd">추가</button></div>
-      <h4>운동 · 공부 시간</h4>
-      <div class="inline">🏃 <button class="btn btn-small" data-add="exercise:10">+10분</button><button class="btn btn-small" data-add="exercise:30">+30분</button>
-        &nbsp; 📚 <button class="btn btn-small" data-add="study:10">+10분</button><button class="btn btn-small" data-add="study:30">+30분</button>
-        <button class="btn btn-small btn-ghost" data-act="reset">오늘 초기화</button></div>
-      <div class="bars">${days.map((d) => { const v = h[d] || {}; return `<div class="bar" title="${d}"><div class="stack"><i class="ex" style="height:${(v.exercise || 0) / max * 100}%"></i><i class="st" style="height:${(v.study || 0) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`; }).join('')}</div>
-      <div class="s muted legend"><i class="ex"></i>운동 <i class="st"></i>공부·독서 (최근 7일)</div>`;
+`;
     $$('[data-r]', el).forEach((li) => li.onclick = (e) => {
       if (e.target.closest('[data-rdel]')) return;
       const x = r.list[+li.dataset.r];
@@ -445,10 +719,6 @@ export const RENDER = {
       const x = r.list[+b.dataset.rdel]; r.list.splice(+b.dataset.rdel, 1); r.checked = r.checked.filter((y) => y !== x); changed();
     });
     $('[data-act=radd]', el).onclick = () => { const v = $('#rt-in', el).value.trim(); if (v && !r.list.includes(v)) { r.list.push(v); changed(); } };
-    $$('[data-add]', el).forEach((b) => b.onclick = () => {
-      const [k, v] = b.dataset.add.split(':'); h[ymd()] = { exercise: 0, study: 0, ...h[ymd()] }; h[ymd()][k] += +v; changed();
-    });
-    $('[data-act=reset]', el).onclick = () => { delete h[ymd()]; changed(); };
   },
 
   notes(el) {
@@ -469,6 +739,25 @@ export const RENDER = {
   },
 };
 
+// 운동·공부 공용 패널
+function logPanel(el, key, label, icon, agentId) {
+  const h = state.data.health.log, t = h[ymd()]?.[key] || 0;
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return ymd(d); });
+  const max = Math.max(60, ...days.map((d) => h[d]?.[key] || 0));
+  el.innerHTML = `
+    <div class="say">${esc(FACTS[agentId]().join(' '))}</div>
+    <div class="stats"><div class="stat"><b>${t}</b><span>오늘(분)</span></div><div class="stat"><b>${weekSum(key)}</b><span>이번 주(분)</span></div><div class="stat"><b>${days.filter((d) => h[d]?.[key]).length}/7</b><span>한 날</span></div></div>
+    <div class="inline">${icon} <button class="btn btn-small" data-add="10">+10분</button><button class="btn btn-small" data-add="30">+30분</button><button class="btn btn-small" data-add="60">+60분</button>
+      <button class="btn btn-small btn-ghost" data-act="reset">오늘 초기화</button></div>
+    <div class="bars">${days.map((d) => `<div class="bar" title="${d}"><div class="stack"><i class="${key === 'exercise' ? 'ex' : 'st'}" style="height:${(h[d]?.[key] || 0) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`).join('')}</div>
+    <div class="s muted">최근 7일 ${label} 시간</div>`;
+  $$('[data-add]', el).forEach((b) => b.onclick = () => {
+    h[ymd()] = { exercise: 0, study: 0, ...h[ymd()] }; h[ymd()][key] += +b.dataset.add; changed();
+    ctx.say(agentId, pickOne(['좋아요! 기록했어요!', '꾸준함 최고예요!', '오늘도 한 걸음!']));
+  });
+  $('[data-act=reset]', el).onclick = () => { if (h[ymd()]) { h[ymd()][key] = 0; changed(); } };
+}
+
 // ---------- 날씨 (Open-Meteo, 키 불필요) ----------
 const WMO = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '비', 63: '비', 65: '강한 비', 71: '눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '뇌우' };
 export function loadWeather() {
@@ -483,7 +772,7 @@ export function loadWeather() {
         min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), rain: d.daily.precipitation_probability_max[0] ?? 0,
       };
       ctx.rerenderPanel();
-      if (state.weather.rain >= 50) ctx.say('commute', '오늘 비 소식 있어요 ☔');
+      if (state.weather.rain >= 50) ctx.say('route', '오늘 비 소식 있어요 ☔');
     } catch { toast('날씨를 불러오지 못했어요'); }
   }, () => toast('위치 권한이 필요해요'), { timeout: 10000, maximumAge: 30 * 60000 });
 }
