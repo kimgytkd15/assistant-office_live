@@ -1,5 +1,5 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-const CACHE = 'office-6f5954a';
+const CACHE = 'office-bfb232c';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'alarms.js', 'cloud.js', 'office.js', 'critter.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/badge-72.png'];
 

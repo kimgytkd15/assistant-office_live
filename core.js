@@ -65,8 +65,12 @@ export function save() {
 }
 // 서버에서 받은 데이터로 교체 (이 기기의 사진은 유지)
 export function adopt(remote) {
+  // 사진은 서버에 올리지 않으므로, 서버 데이터로 바꿀 때 이 기기의 사진을 옮겨 담는다
+  const photos = Object.entries(state.data?.agentProfiles || {}).filter(([, v]) => v?.photo);
   const base = defaultData();
   const d = { ...base, ...remote, settings: { ...base.settings, ...(remote.settings || {}) } };
+  d.agentProfiles = { ...(d.agentProfiles || {}) };
+  for (const [k, v] of photos) d.agentProfiles[k] = { ...(d.agentProfiles[k] || {}), photo: v.photo };
   const today = ymd();
   if (d.routines.date !== today) { d.routines.date = today; d.routines.checked = []; }
   if (d.commute.prepDone.date !== today) d.commute.prepDone = { date: today, checked: [] };
