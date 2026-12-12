@@ -20,11 +20,14 @@ export const AGENTS = [
   { id: 'notes', body: '#d39be0', name: '미르', short: '기록', role: '기록 비서', emoji: '📝', color: '#8d5fa8', desk: { x: 87.5, y: 70 } },
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
-// 이름만 바꿀 수 있음 (사진 기능 없음 — 모든 비서는 캐릭터 그림으로 표시)
-export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name });
+// 사무실 안은 항상 캐릭터. 정보창·현황 카드는 사용자가 올린 직원 사진(기기에만 저장)이 있으면 사진, 없으면 캐릭터 초상.
+export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name, photo: state.data.agentProfiles[a.id]?.photo || '' });
 
 export function avatarHTML(a, cls = 'av') {
-  return `<span class="${cls} portrait"><img src="${portraitURL(a)}" alt="" /></span>`;
+  const p = profile(a);
+  return p.photo
+    ? `<span class="${cls}"><img src="${esc(p.photo)}" alt="" /></span>`
+    : `<span class="${cls} portrait"><img src="${portraitURL(a)}" alt="" /></span>`;
 }
 
 // ---------- 상태 문구 / 배지 ----------
