@@ -7,8 +7,8 @@ import { $$, esc, ymd, state, ctx, toast } from './core.js';
 import * as cloud from './cloud.js';
 
 export const DEV_AGENTS = [
-  { id: 'devlead', dept: 'dev', lead: true, name: '시우', short: '개발 총괄', role: '개발팀장 · 코드 수정 총괄', emoji: '🧑‍💻', color: '#3b4a6b', body: '#8fa3cf', look: { hair: 'short', hc: '#2b2320', shirt: '#3b4a6b' } },
-  { id: 'devfront', dept: 'dev', name: '예나', short: '프런트엔드', role: '프런트엔드 담당', emoji: '🎨', color: '#c98a1a', body: '#f2c14e', look: { hair: 'pony', hc: '#5a3a28', shirt: '#f2c14e' } },
+  { id: 'devlead', dept: 'dev', lead: true, name: '시우', short: '총괄', role: '개발팀장 · 코드 수정 총괄', emoji: '🧑‍💻', color: '#3b4a6b', body: '#8fa3cf', look: { hair: 'short', hc: '#2b2320', shirt: '#3b4a6b' } },
+  { id: 'devfront', dept: 'dev', name: '예나', short: '프런트', role: '프런트엔드 담당', emoji: '🎨', color: '#c98a1a', body: '#f2c14e', look: { hair: 'pony', hc: '#5a3a28', shirt: '#f2c14e' } },
   { id: 'devback', dept: 'dev', name: '유나', short: '백엔드', role: '백엔드·서버 담당', emoji: '🗄️', color: '#5d6670', body: '#a9b2bc', look: { hair: 'bob', hc: '#1f1f26', shirt: '#5d6670' } },
   { id: 'devai', dept: 'dev', name: '세아', short: 'AI·LLM', role: 'AI·LLM 담당', emoji: '🤖', color: '#3f8f5c', body: '#7cc48a', look: { hair: 'long', hc: '#2b2320', shirt: '#7cc48a' } },
   { id: 'dev3d', dept: 'dev', name: '하은', short: '3D·트윈', role: '3D·디지털 트윈 담당', emoji: '🧊', color: '#c0504d', body: '#e57373', look: { hair: 'bun', hc: '#8a5a3c', shirt: '#e57373' } },
