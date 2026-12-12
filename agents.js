@@ -15,7 +15,7 @@ export const DEPTS = [
   { id: 'care', name: '복지팀' }, { id: 'ext', name: '기록·대외' },
 ];
 export const AGENTS = [
-  { id: 'chief', dept: 'exec', name: '은서', short: '비서실장', role: '비서실장', emoji: '👔', color: '#2f3a4f', body: '#8e9bb5', look: { hair: 'bun', hc: '#2b2320', shirt: '#2f3a4f' } },
+  { id: 'chief', dept: 'exec', name: '은서', short: '비서실장', role: '비서실장', emoji: '👔', color: '#2f3a4f', body: '#8e9bb5', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'mail', dept: 'exec', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', body: '#f2958a', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'calendar', dept: 'exec', name: '루나', short: '일정', role: '일정 비서', emoji: '📅', color: '#4a6fc4', body: '#8cb3f0', look: { hair: 'bun', hc: '#e9e2cf', shirt: '#2c3e6b' } },
   { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e9e4d8' } },
@@ -28,9 +28,9 @@ export const AGENTS = [
   { id: 'bills', dept: 'admin', name: '민지', short: '납부', role: '납부 담당', emoji: '💳', color: '#9c4f7c', body: '#d99cc0', look: { hair: 'long', hc: '#4a3528', shirt: '#e8d9e3' } },
   { id: 'shopping', dept: 'admin', name: '예린', short: '구매', role: '구매 담당', emoji: '🛒', color: '#c0603a', body: '#f0a586', look: { hair: 'pony', hc: '#8a5a3c', shirt: '#f6e0b5' } },
   { id: 'routine', dept: 'care', name: '소라', short: '루틴', role: '루틴 매니저', emoji: '🌿', color: '#5d9b4a', body: '#f6a96b', look: { hair: 'pony', hc: '#d9b06a', shirt: '#b9bcc2' } },
-  { id: 'fitness', dept: 'care', name: '하린', short: '운동', role: '운동 코치', emoji: '🏃', color: '#d04a4a', body: '#f08a8a', look: { hair: 'short', hc: '#3a2f2a', shirt: '#d04a4a' } },
+  { id: 'fitness', dept: 'care', name: '하린', short: '운동', role: '운동 코치', emoji: '🏃', color: '#d04a4a', body: '#f08a8a', look: { hair: 'wavy', hc: '#2b2320', shirt: '#efe6d6' } },
   { id: 'study', dept: 'care', name: '지아', short: '학습', role: '학습 코치', emoji: '📚', color: '#4b6cb7', body: '#a7b9e6', look: { hair: 'bob', hc: '#5a3a28', shirt: '#e8e1d0' } },
-  { id: 'notes', dept: 'ext', name: '리나', short: '기록', role: '기록 담당', emoji: '📝', color: '#8d5fa8', body: '#d39be0', look: { hair: 'wavy', hc: '#2b2320', shirt: '#efe6d6' } },
+  { id: 'notes', dept: 'ext', name: '리나', short: '기록', role: '기록 담당', emoji: '📝', color: '#8d5fa8', body: '#d39be0', look: { hair: 'wavy', hc: '#7a4a2e', shirt: '#c9b3e0' } },
   { id: 'contacts', dept: 'ext', name: '나연', short: '대외협력', role: '대외협력 담당', emoji: '🤝', color: '#b0567a', body: '#e7a1bb', look: { hair: 'bun', hc: '#4a3528', shirt: '#7a2f4c' } },
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
