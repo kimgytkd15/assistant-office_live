@@ -31,8 +31,12 @@ function refresh() {
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   office?.refresh();
   const dot = (id) => `<i class="mood mood-${moodOf(id)}"></i>`;
-  $('#roster').innerHTML = DEPTS.map((d) => `<div class="dept">${d.name}</div>` + AGENTS.filter((a) => a.dept === d.id).map((a) =>
-    `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small></b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('')).join('');
+  // 팀별 칸: 폰에서는 칸이 옆으로 늘어서고(가로 스크롤), 칸 안에서 세로 스크롤
+  const keepX = $('#roster').scrollLeft, keepY = $$('#roster .dept-list').map((e) => e.scrollTop);
+  $('#roster').innerHTML = DEPTS.map((d) => `<section class="dept-col"><div class="dept">${d.name}</div><div class="dept-list">` + AGENTS.filter((a) => a.dept === d.id).map((a) =>
+    `<button data-id="${a.id}">${avatarHTML(a, 'mini')}<span><b>${dot(a.id)}${esc(profile(a).name)} <small>${esc(a.short)}</small></b> <span class="st">${esc(statusOf(a.id))}</span></span></button>`).join('') + '</div></section>').join('');
+  setTopH();   // 화면이 보이게 된 뒤에 높이를 잼(로그인 화면에서는 0)
+  $('#roster').scrollLeft = keepX; $$('#roster .dept-list').forEach((e, i) => { e.scrollTop = keepY[i] || 0; });
   $$('#roster button').forEach((b) => b.onclick = () => { showDialog(b.dataset.id); toOffice(); });
   $('#nav-badge').textContent = state.data.items.filter((i) => !i.done).length || '';
 }
@@ -494,3 +498,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $$('.btn-install').forEach((b) => (b.hidden = false)); });
 $$('.btn-install').forEach((b) => b.onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $$('.btn-install').forEach((x) => (x.hidden = true)); });
+
+// 폰 레이아웃: 사무실 영역의 시작 위치를 재서 사무실+직원 칸이 화면 한 장에 딱 맞게
+function setTopH() { const w = $('.office-wrap'); if (w && w.offsetParent) document.documentElement.style.setProperty('--wrap-top', Math.round(w.getBoundingClientRect().top + scrollY) + 'px'); }
+addEventListener('resize', setTopH); setTopH();

@@ -149,6 +149,7 @@ a { color: var(--accent); }
 
 /* ---------- 명단 ---------- */
 .roster { display: flex; gap: 6px; flex-wrap: wrap; }
+.roster .dept-col, .roster .dept-list { display: contents; }   /* PC: 예전처럼 한 줄로 흘러감 */
 .roster button { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .roster button:hover { border-color: var(--accent); }
 .roster .st { color: var(--muted); font-size: 12px; }
@@ -248,16 +249,24 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.35); }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 10px; padding-bottom: calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)); gap: 10px; }
   body[data-view=office] .view-list, body[data-view=list] .view-office { display: none; }
   /* 사무실은 방 비율에 맞춘 높이, 남는 공간엔 비서 현황 카드 */
-  .office-wrap { overflow-y: auto; }
   .vn-box { font-size: 13.5px; padding: 18px 12px 10px; min-height: 84px; }
   .vn-portrait { height: clamp(130px, 30vh, 190px); }
   .office { flex: none; min-height: 0; height: 56vh; border-radius: 12px; }
   .office-mini { width: 96px; height: 67px; }
-  .roster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .roster button { border-radius: 12px; padding: 6px 8px; align-items: center; text-align: left; min-width: 0; }
+  /* 폰: 팀별 세로 칸을 옆으로 넘김(가로 스크롤), 칸 안에서는 세로 스크롤 → 페이지가 위아래로 움직이지 않음 */
+  .office-wrap { overflow: hidden; height: calc(100dvh - var(--wrap-top, 66px) - var(--nav-h) - 10px - env(safe-area-inset-bottom)); }
+  .roster { flex: 1; min-height: 0; display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .roster::-webkit-scrollbar { display: none; }
+  .roster .dept-col { display: flex; flex-direction: column; flex: 0 0 41%; min-width: 0; min-height: 0; scroll-snap-align: start;
+    background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 10px; padding: 5px; }
+  .roster .dept { margin: 0 2px 5px; font-size: 11px; }
+  .roster .dept-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  .roster button { border-radius: 9px; padding: 4px 5px; gap: 6px; align-items: center; text-align: left; min-width: 0; flex-shrink: 0; font-size: 12px; }
+  .roster button b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .roster button > span:last-child { display: flex; flex-direction: column; min-width: 0; }
-  .roster .st { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .roster .mini { width: 34px; height: 34px; }
+  .roster .st { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roster .mini { width: 28px; height: 28px; flex: none; }
   .window { width: 16%; } .board { width: 30%; font-size: 10px; } .clock { width: 40px; height: 40px; font-size: 10px; }
   .plant, .coffee { font-size: 24px; }
   .desk { width: 21%; }
