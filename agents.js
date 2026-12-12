@@ -12,12 +12,12 @@ const changed = () => { save(); ctx.rerenderPanel(); ctx.refresh(); };
 export const AGENTS = [
   { id: 'mail', body: '#f2958a', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', desk: { x: 12.5, y: 36 } },
   { id: 'calendar', body: '#8cb3f0', name: '루나', short: '일정', role: '일정·알림 비서', emoji: '📅', color: '#4a6fc4', desk: { x: 37.5, y: 36 } },
-  { id: 'commute', body: '#68c9c3', name: '지호', short: '출퇴근', role: '출퇴근 비서', emoji: '🚇', color: '#3c8c8c', desk: { x: 62.5, y: 36 } },
-  { id: 'tasks', body: '#86cf9a', name: '도윤', short: '할 일', role: '할 일 비서', emoji: '✅', color: '#3a8a5c', desk: { x: 87.5, y: 36 } },
-  { id: 'project', body: '#ae9bf0', name: '태오', short: '프로젝트', role: '프로젝트 비서', emoji: '📂', color: '#6a5acd', desk: { x: 12.5, y: 70 } },
-  { id: 'money', body: '#f5c65a', name: '다온', short: '생활비', role: '돈·생활 비서', emoji: '💰', color: '#b8862b', desk: { x: 37.5, y: 70 } },
+  { id: 'commute', body: '#68c9c3', name: '가영', short: '출퇴근', role: '출퇴근 비서', emoji: '🚇', color: '#3c8c8c', desk: { x: 62.5, y: 36 } },
+  { id: 'tasks', body: '#86cf9a', name: '서연', short: '할 일', role: '할 일 비서', emoji: '✅', color: '#3a8a5c', desk: { x: 87.5, y: 36 } },
+  { id: 'project', body: '#ae9bf0', name: '유정', short: '프로젝트', role: '프로젝트 비서', emoji: '📂', color: '#6a5acd', desk: { x: 12.5, y: 70 } },
+  { id: 'money', body: '#f5c65a', name: '지원', short: '생활비', role: '돈·생활 비서', emoji: '💰', color: '#b8862b', desk: { x: 37.5, y: 70 } },
   { id: 'routine', body: '#f6a96b', name: '소라', short: '건강', role: '건강·자기계발 비서', emoji: '🌿', color: '#5d9b4a', desk: { x: 62.5, y: 70 } },
-  { id: 'notes', body: '#d39be0', name: '미르', short: '기록', role: '기록 비서', emoji: '📝', color: '#8d5fa8', desk: { x: 87.5, y: 70 } },
+  { id: 'notes', body: '#d39be0', name: '리나', short: '기록', role: '기록 비서', emoji: '📝', color: '#8d5fa8', desk: { x: 87.5, y: 70 } },
 ];
 export const agentById = (id) => AGENTS.find((a) => a.id === id);
 
@@ -139,12 +139,14 @@ const FACTS = {
     return [`메모 ${n.length}개를 보관하고 있어요.`, `최근 메모는 '${cut(n[n.length - 1].text.split('\n')[0], 16)}'이에요.`];
   },
 };
+const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
+const withName = (t, name) => t.replace(/\{name\}(이에요|예요)/, name + (hasBatchim(name) ? '이에요' : '예요')).replace(/\{name\}/g, name);
 const introduced = new Set(); // 오늘 이미 자기소개한 비서
 export function dialogueFor(a, name) {
   const P = PERSONA[a.id], key = a.id + ymd();
   const first = !introduced.has(key); introduced.add(key);
   const lines = [];
-  if (first) lines.push(pickOne(P.intro).replace('{name}', name));
+  if (first) lines.push(withName(pickOne(P.intro), name));
   lines.push(pickOne(P.time[timeSlot()] || P.time.afternoon));
   lines.push(...FACTS[a.id]());
   lines.push(pickOne(P.chat));
