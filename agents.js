@@ -560,6 +560,9 @@ export const RENDER = {
       <a class="btn btn-small btn-ghost" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail 열기</a></div>`;
     $$('[data-i]', el).forEach((b) => b.onclick = () => {
       const x = m[+b.dataset.i];
+      // 확인한 메일은 기억해 두고 목록에서 뺌 → 체크리스트로만 남음
+      if (x.id) { state.data.mailHandled = { ...(state.data.mailHandled || {}), [x.id]: Date.now() }; }
+      state.mails = state.mails.filter((y) => y !== x);
       ctx.addItem({ type: 'review', title: `메일 확인: ${x.subject || '(제목 없음)'}`, note: x.from, source: 'mail', link: x.link });
       ctx.say('mail', '체크리스트에 넣어 뒀어요!');
     });

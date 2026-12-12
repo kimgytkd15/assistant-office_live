@@ -354,8 +354,12 @@ ctx.loadMail = async () => {
     const msgs = await Promise.all((list.messages || []).map((m) => gfetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`)));
     state.mails = msgs.map((m) => {
       const h = (n) => m.payload?.headers?.find((x) => x.name === n)?.value || '';
-      return { subject: h('Subject'), from: h('From').replace(/<.*>/, '').replace(/"/g, '').trim(), snippet: decode(m.snippet || ''), link: `https://mail.google.com/mail/u/0/#inbox/${m.threadId}` };
+      return { id: m.id, subject: h('Subject'), from: h('From').replace(/<.*>/, '').replace(/"/g, '').trim(), snippet: decode(m.snippet || ''), link: `https://mail.google.com/mail/u/0/#inbox/${m.threadId}` };
     });
+    // 앱에서 '확인'한 메일은 목록에서 뺌 (Gmail 권한이 읽기 전용이라 Gmail 쪽 읽음 처리는 못 함)
+    const seen = state.data.mailHandled || {}, old = Date.now() - 5 * 864e5;
+    for (const [k, t] of Object.entries(seen)) if (t < old) delete seen[k];
+    state.mails = state.mails.filter((x) => !seen[x.id]);
   } catch (e) { state.mailError = `메일을 불러오지 못했어요: ${e.message}`; }
   state.mailsLoaded = true; refresh();
 };
@@ -379,9 +383,9 @@ ctx.loadCalendar = async () => {
 function loadDemo() {
   const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return +d; };
   state.mails = [
-    { subject: '[결재 요청] 11월 출장비 정산', from: '경영지원팀', snippet: '첨부된 정산서를 확인 후 승인 부탁드립니다.', link: 'https://mail.google.com/' },
-    { subject: '다음 주 프로젝트 킥오프 일정 조율', from: '박지민', snippet: '화요일 오전이나 목요일 오후 중 편하신 시간 알려주세요.', link: 'https://mail.google.com/' },
-    { subject: '카드 명세서가 도착했습니다', from: '카드사', snippet: '11월 이용 내역을 확인하세요.', link: 'https://mail.google.com/' },
+    { id: 'd1', subject: '[결재 요청] 11월 출장비 정산', from: '경영지원팀', snippet: '첨부된 정산서를 확인 후 승인 부탁드립니다.', link: 'https://mail.google.com/' },
+    { id: 'd2', subject: '다음 주 프로젝트 킥오프 일정 조율', from: '박지민', snippet: '화요일 오전이나 목요일 오후 중 편하신 시간 알려주세요.', link: 'https://mail.google.com/' },
+    { id: 'd3', subject: '카드 명세서가 도착했습니다', from: '카드사', snippet: '11월 이용 내역을 확인하세요.', link: 'https://mail.google.com/' },
   ];
   state.events = [
     { id: 'demo1', title: '팀 스탠드업', start: at(9, 30), end: at(9, 50), location: '회의실 A' },
