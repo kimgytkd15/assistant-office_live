@@ -525,7 +525,13 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     say(id, text, ms = 3500) { const ac = byId(id); if (ac) { ac.bubble = text; ac.bubbleUntil = performance.now() + ms; } },
     setBadge(id, n) { const ac = byId(id); if (ac) ac.badge = n; },
     select(id) { selected = id; if (id) this.focus(id); },
-    modeOf(id) { const ac = byId(id); return !ac ? 'work' : ac.path.length ? 'walk' : ac.mode === 'break' ? 'idle' : 'work'; },
+    // 회의실 모임(huddle)·전체 브리핑 중이면 'meet', 회의실로 가는 길이면 'toMeet'
+    modeOf(id) {
+      const ac = byId(id); if (!ac) return 'work';
+      const meeting = ac.huddle || scene === 'briefing';
+      if (ac.path.length) return meeting ? 'toMeet' : 'walk';
+      return meeting ? 'meet' : ac.mode === 'break' ? 'idle' : 'work';
+    },
     cheer(id) { this.say(id, '✅ 완료!', 2000); },
     focus(id) { const ac = byId(id); if (ac) camTarget = [(ac.x + 0.5) * T, (ac.y + 0.5) * T + 40 / zoom]; },
     refresh() { const now = performance.now(); actors.forEach((ac) => plan(ac, now, true)); },

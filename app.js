@@ -56,7 +56,7 @@ function openAgent(id) {
 }
 function renderPanelHead(a, editing) {
   const p = profile(a);
-  const modeText = { work: '💻 자리에서 업무 중', walk: '🚶 이동 중', idle: '☕ 잠깐 휴식 중' }[office?.modeOf(a.id) || 'work'];
+  const modeText = { work: '💻 자리에서 업무 중', walk: '🚶 이동 중', idle: '☕ 잠깐 휴식 중', meet: '🗣️ 회의 중', toMeet: '🚶 회의하러 가는 중' }[office?.modeOf(a.id) || 'work'];
   const head = $('#panel-head');
   if (!editing) {
     // 업무 보기에서도 대화창처럼 배경 없는 직원 이미지를 왼쪽 위에 (없으면 둥근 아이콘)
