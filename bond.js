@@ -1,9 +1,9 @@
 // 직원 호감도: 하트 0~5개, 0.5개 단위. 저장은 반 하트 단위 정수 v(0~10)로 state.data.bond[id]에.
 //   오르는 법: 대화(하루 첫 대화), 면담(안부·칭찬·고민), 커피 — 항목마다 하루 한 번, 직원당 하루 최대 하트 1개
-//   내리는 법: 5일 동안 대화도 업무 보기도 없으면 0.5개씩 (5일마다 반복)
+//   내리는 법: 2주(14일) 동안 대화도 업무 보기도 없으면 0.5개씩 (14일마다 반복)
 import { ymd, state, save, toast } from './core.js';
 
-const MAX = 10, DAILY_CAP = 2, DECAY_DAYS = 5;
+const MAX = 10, DAILY_CAP = 2, DECAY_DAYS = 14;
 export const TIERS = ['사무적', '약간 친근', '매우 친근', '애인'];
 const dayNum = (d) => Math.floor(new Date(d + 'T00:00:00').getTime() / 86400000);
 
@@ -34,7 +34,7 @@ export function addBond(id, reason, name) {
   return true;
 }
 
-// 오래 안 찾은 직원은 5일마다 0.5개씩 감소 (앱을 켤 때·주기적으로 확인)
+// 오래 안 찾은 직원은 14일마다 0.5개씩 감소 (앱을 켤 때·주기적으로 확인)
 export function applyDecay(agents, nameOf) {
   const today = dayNum(ymd()), dropped = [];
   for (const a of agents) {
