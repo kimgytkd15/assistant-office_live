@@ -361,7 +361,7 @@ async function notify(a, force = false) {
   if (!document.hidden && office) alertScene(a); else toast(a.title);
   if (pushOn && !force) return; // 서버 푸시가 같은 알림을 보냄
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body: a.body, tag: a.id, icon: 'icons/icon-192.png', badge: 'icons/badge-72.png', data: { url: './' } };
+  const opts = { body: a.body, tag: a.id, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', data: { url: './' } };
   try { const reg = await navigator.serviceWorker?.ready; if (reg) return reg.showNotification(a.title, opts); } catch { /* fallthrough */ }
   new Notification(a.title, opts);
 }

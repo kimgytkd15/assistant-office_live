@@ -1,7 +1,7 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-const CACHE = 'office-2e3bcf7';
+const CACHE = 'office-21208cb';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'manifest.webmanifest',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-180.png', 'icons/badge-72.png'];
+  'icons/bisasil-192.png', 'icons/bisasil-512.png', 'icons/bisasil-maskable-512.png', 'icons/apple-touch-180.png', 'icons/badge-72.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch { d = { title: '비서실', body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || '비서실', {
-    body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/badge-72.png', data: { url: d.url || './' },
+    body: d.body || '', tag: d.tag, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', data: { url: d.url || './' },
   }));
 });
 
