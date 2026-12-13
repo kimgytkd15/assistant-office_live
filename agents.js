@@ -3,6 +3,7 @@ import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
 import { spritePortrait } from './office.js';
 import { exerciseOf, autoLine } from './health.js';
+import { heartsHTML } from './bond.js';
 import { pendingList, pendingHTML, bindPending } from './expense.js';
 import { DEV_AGENTS, DEV_PERSONA, isDev, devStatus, devBadge, devMood, devFacts, devBrief, devPanel } from './dev.js';
 
@@ -415,7 +416,7 @@ export function placeOf(id) {
 }
 
 // ---------- 패널 렌더러 ----------
-const teamRow = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} · ${esc(a.short)}${a.lead ? ' <small class="lead-tag">팀장</small>' : ''}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
+const teamRow = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} ${heartsHTML(a.id, true)} · ${esc(a.short)}${a.lead ? ' <small class="lead-tag">팀장</small>' : ''}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
 export const RENDER = {
   // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
   chief(el) {

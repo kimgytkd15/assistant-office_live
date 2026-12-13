@@ -7,7 +7,8 @@ import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodO
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK } from './office.js';
-import { createTalk } from './talk.js';
+import { createTalk, bondLine } from './talk.js';
+import { touchBond, applyDecay, heartsHTML } from './bond.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -34,6 +35,7 @@ function toOffice() {
   setTimeout(() => { if (w && w.scrollTop > 0) w.scrollTop = 0; if (window.scrollY > 0) window.scrollTo(0, 0); }, 600); // 부드러운 스크롤이 안 되는 환경 대비
 }
 function refresh() {
+  applyDecay(AGENTS, (a) => profile(a).name);
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   office?.refresh();
   const dot = (id) => `<i class="mood mood-${moodOf(id)}"></i>`;
@@ -79,7 +81,7 @@ function openMe() {
 // ================= 비서 패널 =================
 function openAgent(id) {
   const a = agentById(id);
-  state.selected = id; office?.select(id);
+  state.selected = id; office?.select(id); touchBond(id);
   if (mobile()) showView('office');
   renderPanelHead(a, false);
   $('#agent-panel').hidden = false;
@@ -93,7 +95,7 @@ function renderPanelHead(a, editing) {
   if (!editing) {
     // 업무 보기에서도 대화창처럼 배경 없는 직원 이미지를 왼쪽 위에 (없으면 둥근 아이콘)
     head.innerHTML = `${p.cutout ? `<img class="ph-cut" src="${p.cutout}" alt="" />` : avatarHTML(a, 'face big')}
-      <div class="grow"><h3>${esc(p.name)}</h3><div class="role">${esc(a.role)}</div><div class="state">${modeText}</div></div>
+      <div class="grow"><h3>${esc(p.name)}</h3><div class="role">${esc(a.role)}</div><div class="ph-hearts">${heartsHTML(a.id)}</div><div class="state">${modeText}</div></div>
       <button class="btn btn-small btn-ghost" id="edit-agent">✎ 이름·사진</button>`;
     $('#edit-agent').onclick = () => renderPanelHead(a, true);
     return;
@@ -125,7 +127,7 @@ function closeAgent() {
 const dlg = { script: [], i: 0, typing: null, full: '', id: null, kind: null, onEnd: null };
 let talk = null;
 // 사장님이 직원에게 다가가 말 걸기 (직원은 그 자리에 멈춰 사장님을 봄)
-function talkTo(id) { if (dlg.kind === 'briefing') return; state.selected = id; office?.select(id); talk.staff(id); }
+function talkTo(id) { if (dlg.kind === 'briefing') return; touchBond(id); state.selected = id; office?.select(id); talk.staff(id); }
 // 직원이 아닌 화자: 사장님(나)·바리스타·기기(sys:아이콘 이름)
 const PSEUDO = { me: { id: 'me', name: '사장님', look: BOSS_LOOK, color: '#b07a2a' }, barista: { id: 'barista', name: '바리스타', look: { hair: 'bun', hc: '#3a2a20', shirt: '#2f2f35' }, color: '#8a5a3a' } };
 function buildDialog() {
@@ -167,7 +169,7 @@ function speaker(id) {
     img.dataset.id = id; img.classList.toggle('critter', !pr.cut); img.src = pr.src;
     img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop');
   }
-  $('.vn-name', el).textContent = p.name; $('.vn-name', el).style.setProperty('--c', a.color);
+  $('.vn-name', el).innerHTML = `${esc(p.name)} ${heartsHTML(id)}`; $('.vn-name', el).style.setProperty('--c', a.color);
 }
 function runScript(script, { kind = 'talk', id = null, onEnd = null } = {}) {
   closeAgent();
@@ -180,8 +182,9 @@ function runScript(script, { kind = 'talk', id = null, onEnd = null } = {}) {
 function showDialog(id) {
   if (dlg.kind === 'briefing') return;            // 브리핑 중에는 무시
   const a = agentById(id), p = profile(a);
-  state.selected = id; office?.select(id); say(id, '네, 부르셨어요?', 1800);
-  runScript(dialogueFor(a, p.name).map((text) => ({ id, text })), { kind: 'talk', id });
+  state.selected = id; office?.select(id); say(id, '네, 부르셨어요?', 1800); touchBond(id);
+  const extra = bondLine(id);
+  runScript([...dialogueFor(a, p.name), ...(extra ? [extra] : [])].map((text) => ({ id, text })), { kind: 'talk', id });
 }
 function typeLine() {
   const el = $('#vn'), t = $('.vn-text', el), line = dlg.script[dlg.i];
