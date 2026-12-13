@@ -1,5 +1,5 @@
 // 총무팀 지원: 폰 지출 알림 → '확인 대기' → 사용자가 저장/버림
-// 폰 자동화 앱(MacroDroid 등)이 카드·은행·가계부 알림을 서버 함수 ingest-expense로 보냄(비밀 토큰).
+// 폰의 '비서실 자동화' 앱이 카드·은행·알림톡 결제 알림을 서버 함수 ingest-expense로 보냄(비밀 토큰).
 // 저장을 누른 것만 가계부(state.data.money.expenses)에 들어감.
 import { $, $$, esc, uid, ymd, won, state, ctx, save, toast } from './core.js';
 import * as cloud from './cloud.js';
@@ -42,8 +42,8 @@ export function pendingHTML() {
       <div class="t">${p.cancel ? '취소 ' : ''}${won(p.amount)} · ${esc(p.merchant || '사용처 모름')}</div><div class="s muted">${esc(p.raw)}</div>
       <div class="inline"><select class="field" data-cat>${cats.map((c) => `<option${c === guessCat(p.merchant + ' ' + p.raw) ? ' selected' : ''}>${c}</option>`).join('')}</select>
       <button class="btn btn-small btn-primary" data-save>저장</button><button class="btn btn-small btn-ghost" data-drop>버림</button></div></div></li>`).join('') || '<li class="empty">폰에서 들어온 지출 알림이 없어요</li>'}</ul>
-    <details class="link-phone"><summary>📱 폰 지출 알림 연결</summary><div class="s" id="pe-setup">
-      카드·은행 앱(또는 편한가계부)의 결제 알림을 폰 자동화 앱이 이 비서실로 보내면, 제가 확인 받은 뒤 가계부에 넣어요.<br>
+    <details class="link-phone"><summary>📱 폰 연결 (비서실 자동화 앱)</summary><div class="s" id="pe-setup">
+      폰의 <b>비서실 자동화</b> 앱이 카드·은행·알림톡 결제 알림을 보내 주면, 제가 확인 받은 뒤 가계부에 넣어요. 삼성헬스 운동 기록도 같은 토큰을 써요.<br>
       <button class="btn btn-small" data-token>연결 토큰 만들기</button> <span class="muted">새로 만들면 예전 토큰은 더는 안 돼요.</span>
       <div data-token-out></div></div></details>`;
 }
@@ -64,12 +64,11 @@ export function bindPending(el, onSaved) {
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
     const { error } = await cloud.sb.from('ingest_tokens').upsert({ token_hash: hash });
     if (error) return toast('토큰을 만들지 못했어요: ' + error.message);
-    $('[data-token-out]', el).innerHTML = `<p><b>이 토큰은 지금 한 번만 보여요.</b> 폰 자동화 앱에 넣고 나면 이 화면을 닫으세요.</p>
-      <div class="s">주소(URL): <code>${esc(FN_URL)}</code></div>
-      <div class="s">헤더 이름: <code>x-ingest-token</code> · 값: <code class="token">${token}</code> <button class="btn btn-small" data-copy>복사</button></div>
-      <ol class="s"><li>Play 스토어에서 <b>MacroDroid</b> 설치</li><li>매크로 추가 → 트리거: <b>알림 수신</b> → 카드·은행 앱(또는 편한가계부) 선택</li>
-      <li>동작: <b>HTTP 요청</b> → POST, 위 주소, 헤더 <code>x-ingest-token</code>=토큰, 본문(JSON): <code>{"title":"[not_title]","text":"[notification]","app":"[not_app_name]"}</code></li>
-      <li>MacroDroid의 알림 접근 권한 허용 → 결제가 생기면 지원이 폰으로 확인을 물어봐요</li></ol>`;
+    $('[data-token-out]', el).innerHTML = `<p><b>이 토큰은 지금 한 번만 보여요.</b> 비서실 자동화 앱에 넣고 나면 이 화면을 닫으세요.</p>
+      <div class="s">토큰: <code class="token">${token}</code> <button class="btn btn-small" data-copy>복사</button></div>
+      <ol class="s"><li>폰에서 <b>비서실 자동화</b> 앱을 열고 토큰 칸에 붙여 넣기</li>
+      <li><b>알림 접근 허용하기</b> → '비서실 자동화' 켜기 → 결제가 생기면 지원이 폰으로 확인을 물어봐요</li>
+      <li>운동도 받으려면 <b>운동 권한 허용하고 시작</b></li></ol>`;
     $('[data-copy]', el).onclick = () => navigator.clipboard.writeText(token).then(() => toast('복사했어요'));
   };
 }

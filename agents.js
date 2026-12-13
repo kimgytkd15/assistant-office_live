@@ -538,7 +538,7 @@ export const RENDER = {
   fitness(el) {
     logPanel(el, 'exercise', '운동', '🏃', 'fitness');
     const l = autoLine();
-    $('.say', el).insertAdjacentHTML('afterend', l ? `<div class="s">${esc(l)}</div>` : `<div class="s muted">폰에 '비서실 헬스' 앱을 설치하면 삼성헬스 운동·걸음 수가 자동으로 들어와요. (토큰은 지원 → 폰 지출 알림 연결에서 만든 것과 같아요)</div>`);
+    $('.say', el).insertAdjacentHTML('afterend', l ? `<div class="s">${esc(l)}</div>` : `<div class="s muted">폰의 '비서실 자동화' 앱에서 운동 권한을 켜면 삼성헬스 운동·걸음 수가 자동으로 들어와요. (토큰은 지원 → 폰 연결에서 만들어요)</div>`);
   },
   study(el) {
     el.innerHTML = `<div class="say">${esc(FACTS.study().join(' '))}</div><h4>📖 독서</h4><div data-log="study"></div><h4>🌱 자기계발</h4><div class="s muted">강의·자격증·외국어·글쓰기처럼 나를 키우는 시간</div><div data-log="growth"></div>`;

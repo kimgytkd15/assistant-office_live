@@ -1,4 +1,4 @@
-// 삼성헬스 자동 기록: 폰의 '비서실 헬스' 앱이 Health Connect에서 읽어 health_daily 표에 올림 → 여기서 읽기만.
+// 삼성헬스 자동 기록: 폰의 '비서실 자동화' 앱이 Health Connect에서 읽어 health_daily 표에 올림 → 여기서 읽기만.
 // 운동 시간은 직접 입력한 값과 자동 값 중 큰 쪽을 씀(두 번 세지 않도록).
 import { ymd, state } from './core.js';
 import * as cloud from './cloud.js';
