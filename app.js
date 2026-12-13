@@ -326,6 +326,12 @@ function openSettings() {
     <label class="lbl">집 주소 (길 안내용)<input class="field" id="st-home" value="${esc(s.home)}" placeholder="예: 서울 마포구 ..." /></label>
     <label class="lbl">회사 주소<input class="field" id="st-office" value="${esc(s.office)}" placeholder="예: 서울 강남구 ..." /></label>
     <div class="inline end"><button class="btn btn-primary" id="st-save">저장</button></div>
+    <h4>직원 사진</h4>
+    <div class="say">직원 사진은 서버에 올리지 않고 <b>이 기기에만</b> 저장돼요. 다른 기기(폰↔PC)로 옮길 때는 파일로 내보내서 가져오세요.</div>
+    <div class="inline"><button class="btn btn-small" id="ph-export">📤 사진 내보내기</button>
+      <button class="btn btn-small" id="ph-import">📥 사진 가져오기</button>
+      <span class="muted">${Object.values(state.data.agentProfiles).filter((v) => v?.photo || v?.cutout).length}명 사진 있음</span>
+      <input type="file" id="ph-file" accept=".json,application/json" hidden /></div>
     <h4>오늘 예정된 알림</h4>
     <ul class="row-list">${computeAlarms(state.data, state.events).map((a) => `<li class="${a.at < Date.now() ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
   const offs = new Set(s.alarmOffsets), wds = new Set(s.workdays);
@@ -337,6 +343,29 @@ function openSettings() {
       briefing: $('#st-briefing').value || s.briefing, workStart: $('#st-start').value || s.workStart, workEnd: $('#st-end').value || s.workEnd,
       leaveReminder: +$('#st-leave').value, home: $('#st-home').value.trim(), office: $('#st-office').value.trim() };
     save(); refresh(); rerenderPanel(); openSettings(); notice('저장되었습니다');
+  };
+  // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
+  $('#ph-export').onclick = () => {
+    const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }) }]));
+    if (!Object.keys(out).length) return toast('이 기기에 사진이 없어요');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+    a.download = `비서실-직원사진-${ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $('#ph-import').onclick = () => $('#ph-file').click();
+  $('#ph-file').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text()); const ok = (u) => typeof u === 'string' && u.startsWith('data:image/');
+      let n = 0;
+      for (const [k, v] of Object.entries(data)) {
+        if (!agentById(k) || !v) continue;
+        const p = (state.data.agentProfiles[k] ||= {});
+        if (ok(v.photo)) p.photo = v.photo; if (ok(v.cutout)) p.cutout = v.cutout;
+        if (ok(v.photo) || ok(v.cutout)) n++;
+      }
+      if (!n) return toast('사진 파일이 아니에요');
+      save(); refresh(); openSettings(); notice(`직원 ${n}명 사진을 넣었어요`);
+    } catch { toast('파일을 읽지 못했어요'); }
   };
   const p = $('#perm'); if (p) p.onclick = async () => { await Notification.requestPermission(); openSettings(); };
   const on = $('#push-on'); if (on) on.onclick = async () => {
