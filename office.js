@@ -135,9 +135,16 @@ const BREAK = [
   [33, 21, 'down', '💤'], [35, 21, 'down', '📺'], [35, 24, 'up', '🎮'], [36, 23, 'right', '😌'], [31, 25, 'down', '🕹️'],
   [34, 14, 'up', '🖨️'], [37, 14, 'up', '📁'], [33, 13, 'up', '📚'],
   [4, 12, 'down', '🌿'], [1, 14, 'down', '🌳', 1], [2, 14, 'down', '🍃', 1], [8, 14, 'down', '☀️', 1], [9, 14, 'down', '🌸', 1],
-  [2, 20, 'up', '💬', 1], [3, 20, 'up', '💬', 1], [20, 18, 'up', '🗒️'], [29, 18, 'up', '💧'], [23, 18, 'up', '🥤'],
+  [20, 18, 'up', '🗒️'], [29, 18, 'up', '💧'], [23, 18, 'up', '🥤'],
 ];
 const ENTRANCE = [15, 26, 'up'];
+// 회의실 1·2·3 모임 자리 — 한가한 직원이 삼삼오오 모여 TV 보며 짧게 회의 [x,y,방향]
+const ROOMS = [
+  { cap: 4, spots: [[1, 20, 'up'], [2, 20, 'up'], [3, 20, 'up'], [4, 20, 'up']] },
+  { cap: 5, spots: [[7, 21, 'up'], [8, 21, 'up'], [9, 21, 'up'], [10, 21, 'up'], [6, 19, 'right'], [6, 20, 'right'], [11, 19, 'left'], [11, 20, 'left']] },
+  { cap: 6, spots: [[3, 26, 'up'], [4, 26, 'up'], [5, 26, 'up'], [6, 26, 'up'], [7, 26, 'up'], [8, 26, 'up'], [2, 24, 'right'], [2, 25, 'right'], [9, 24, 'left'], [9, 25, 'left']] },
+];
+const HUDDLE_ICONS = ['💬', '📊', '🗣️', '💡'];
 
 const walkable = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && !wall[y][x] && !blocked.has(K(x, y));
 function bfs(from, to) {
@@ -360,6 +367,17 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   }
   function release(ac) { for (const [k, v] of taken) if (v === ac.a.id) taken.delete(k); }
   function reserve(ac, t) { release(ac); taken.set(K(t[0], t[1]), ac.a.id); }
+  // 회의실 모임: 누가 이미 모여 있으면 70% 합류, 아니면 30%로 빈 회의실에서 새 모임 시작
+  function huddleSpot() {
+    const occ = ROOMS.map((r) => r.spots.filter((s) => taken.has(K(s[0], s[1]))).length);
+    const joinable = ROOMS.map((_, i) => i).filter((i) => occ[i] > 0 && occ[i] < ROOMS[i].cap);
+    let ri = -1;
+    if (joinable.length && Math.random() < 0.7) ri = pick(joinable);
+    else if (Math.random() < 0.3) { const empty = ROOMS.map((_, i) => i).filter((i) => occ[i] === 0); if (empty.length) ri = pick(empty); }
+    if (ri < 0) return null;
+    const free = ROOMS[ri].spots.filter((s) => !taken.has(K(s[0], s[1]))); if (!free.length) return null;
+    const s = pick(free); const b = [s[0], s[1], s[2], pick(HUDDLE_ICONS), 1]; b.huddle = true; return b;
+  }
 
   // 상황판: 상태에 맞는 장소로
   function plan(ac, now, force = false) {
@@ -371,14 +389,14 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     // 한가한 직원도 대부분 자리에서 일함: 자리 2~5분 → 가끔 휴식 20~40초
     if (place === 'break') {
       if (ac.mode === 'break') {
-        if (!ac.until) ac.until = now + rand(15000, 35000);
+        if (!ac.until) ac.until = now + (ac.huddle ? rand(45000, 100000) : rand(15000, 35000));
         if (now < ac.until) return;
-        ac.until = 0; ac.breakTrip = false; ac.sitBreak = false; ac.deskUntil = now + rand(50000, 140000); place = 'desk';
+        ac.until = 0; ac.breakTrip = false; ac.sitBreak = false; ac.huddle = false; ac.deskUntil = now + rand(50000, 140000); place = 'desk';
       } else if (ac.breakTrip) return;                                   // 휴식 장소로 가는 중
       else if (now < (ac.deskUntil ??= now + rand(8000, 90000))) place = 'desk';
       else {
-        const free = BREAK.filter((b) => !taken.has(K(b[0], b[1])));
-        const b = pick(free.length ? free : BREAK); reserve(ac, b);
+        const b = huddleSpot() || (() => { const free = BREAK.filter((x) => !taken.has(K(x[0], x[1]))); return pick(free.length ? free : BREAK); })();
+        ac.huddle = !!b.huddle; reserve(ac, b);
         ac.mode = 'walk'; ac.icon = null; ac.breakTrip = true; ac.until = 0;
         ac.sitBreak = false;
         if (!goTo(ac, b, b[2], () => { ac.mode = 'break'; ac.icon = b[3]; ac.sitBreak = !!b[4]; })) { ac.mode = 'break'; ac.sitBreak = !!b[4]; }

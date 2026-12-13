@@ -2,6 +2,7 @@
 import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
 import { spritePortrait } from './office.js';
+import { pendingList, pendingHTML, bindPending } from './expense.js';
 import { DEV_AGENTS, DEV_PERSONA, isDev, devStatus, devBadge, devMood, devFacts, devBrief, devPanel } from './dev.js';
 
 const S = () => ({ ...DEFAULT_SETTINGS, ...state.data.settings });
@@ -229,8 +230,8 @@ const FACTS = {
     return [t ? `오늘 ${t}분 운동하셨어요! 멋져요!` : '오늘은 아직 운동 기록이 없어요.', `이번 주 합계 ${wk}분, 목표 150분까지 ${Math.max(0, 150 - wk)}분 남았어요.`];
   },
   study: () => {
-    const t = state.data.health.log[ymd()]?.study || 0, wk = weekSum('study');
-    return [t ? `오늘 ${t}분 공부·독서하셨어요.` : '오늘은 아직 공부 기록이 없어요.', `이번 주 합계 ${wk}분이에요.`];
+    const d = state.data.health.log[ymd()] || {}, r = d.study || 0, g = d.growth || 0;
+    return [r || g ? `오늘 독서 ${r}분, 자기계발 ${g}분 하셨어요.` : '오늘은 아직 독서·자기계발 기록이 없어요.', `이번 주 독서 ${weekSum('study')}분 · 자기계발 ${weekSum('growth')}분이에요.`];
   },
   contacts: () => {
     const up = upcomingDates(30);
@@ -342,12 +343,12 @@ const STATUS = {
   minutes: () => { const n = state.events.filter((e) => !e.allDay && e.end > Date.now())[0]; return n ? `다음 회의 '${n.title}'` : `회의록 ${Object.keys(state.data.minutes || {}).length}건`; },
   commute: commuteStatus,
   route: () => { const c = state.data.commute, l = c.prep.length - c.prepDone.checked.length; return state.weather ? `${state.weather.text} ${state.weather.temp}° · 준비물 ${l}개` : `준비물 ${l}개 남음`; },
-  money: () => `이번 달 지출 ${won(monthTotal())}`,
+  money: () => (pendingList().length ? `확인할 지출 ${pendingList().length}건` : `이번 달 지출 ${won(monthTotal())}`),
   bills: () => { const g = fixedGap(); return g === 99 ? '고정지출 미등록' : g === 0 ? '오늘 납부일!' : `다음 납부 ${g}일 뒤`; },
   shopping: () => { const n = state.data.money.shopping.filter((x) => !x.done).length; return n ? `살 것 ${n}개` : '장보기 목록 비어 있음'; },
   routine: routineStatus,
   fitness: () => `이번 주 운동 ${weekSum('exercise')}분`,
-  study: () => `이번 주 공부 ${weekSum('study')}분`,
+  study: () => `이번 주 독서 ${weekSum('study')}분 · 자기계발 ${weekSum('growth')}분`,
   notes: () => `메모 ${state.data.notes.length}개 보관 중`,
   contacts: () => { const u = upcomingDates(30)[0]; return u ? (u.days ? `${u.days}일 뒤 ${u.name}님 ${u.label}` : `오늘 ${u.name}님 ${u.label}!`) : `${state.data.contacts.length}명 챙기는 중`; },
 };
@@ -361,7 +362,7 @@ const BADGE = {
   minutes: () => 0,
   commute: () => (isWorkday() && !todayLog().in && new Date().getHours() < 12 ? 1 : 0),
   route: () => (todayLog().in ? 0 : state.data.commute.prep.length - state.data.commute.prepDone.checked.length),
-  money: () => 0,
+  money: () => pendingList().length,
   bills: () => (fixedGap() <= 3 ? state.data.money.fixed.filter((f) => (Number(f.day) - new Date().getDate() + 31) % 31 <= 3).length : 0),
   shopping: () => state.data.money.shopping.filter((s) => !s.done).length,
   routine: () => state.data.routines.list.length - state.data.routines.checked.length,
@@ -388,12 +389,12 @@ export function moodOf(id) {
     case 'minutes': { const n = state.events.find((e) => !e.allDay && e.end > Date.now()); return n && minsTo(n.start) <= 15 ? 'busy' : 'idle'; }
     case 'commute': return BADGE.commute() ? 'busy' : todayLog().in && !todayLog().out ? 'busy' : 'idle';
     case 'route': return BADGE.route() && h < 11 && isWorkday() ? 'busy' : 'idle';
-    case 'money': return 'idle';
+    case 'money': return pendingList().length ? 'busy' : 'idle';
     case 'bills': { const g = fixedGap(); return g === 0 ? 'urgent' : g <= 3 ? 'busy' : 'idle'; }
     case 'shopping': return BADGE.shopping() ? 'busy' : 'idle';
     case 'routine': return BADGE.routine() ? 'busy' : 'idle';
     case 'fitness': return !state.data.health.log[ymd()]?.exercise && h >= 17 ? 'busy' : 'idle';
-    case 'study': return !state.data.health.log[ymd()]?.study && h >= 19 ? 'busy' : 'idle';
+    case 'study': { const d = state.data.health.log[ymd()] || {}; return !d.study && !d.growth && h >= 19 ? 'busy' : 'idle'; }
     case 'notes': return 'idle';
     case 'contacts': { const u = upcomingDates(7)[0]; return u && u.days === 0 ? 'urgent' : u ? 'busy' : 'idle'; }
     default: return 'idle';
@@ -532,7 +533,11 @@ export const RENDER = {
 
   // ---- 운동 코치 / 학습 코치: 시간 기록 + 7일 막대 ----
   fitness(el) { logPanel(el, 'exercise', '운동', '🏃', 'fitness'); },
-  study(el) { logPanel(el, 'study', '공부·독서', '📚', 'study'); },
+  study(el) {
+    el.innerHTML = `<div class="say">${esc(FACTS.study().join(' '))}</div><h4>📖 독서</h4><div data-log="study"></div><h4>🌱 자기계발</h4><div class="s muted">강의·자격증·외국어·글쓰기처럼 나를 키우는 시간</div><div data-log="growth"></div>`;
+    logPanel($('[data-log=study]', el), 'study', '독서', '📖', 'study', true);
+    logPanel($('[data-log=growth]', el), 'growth', '자기계발', '🌱', 'study', true);
+  },
 
   // ---- 대외협력: 연락처·생일·기념일 ----
   contacts(el) {
@@ -706,6 +711,7 @@ export const RENDER = {
     const cats = ['식비', '교통', '쇼핑', '생활', '고정지출', '기타'];
     el.innerHTML = `
       <div class="say">이번 달 지출 <b>${won(monthTotal())}</b>${Object.keys(byCat).length ? ' · ' + Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${esc(c)} ${won(v)}`).join(', ') : ''}</div>
+      ${pendingHTML()}
       <h4>지출 기록</h4>
       <div class="inline"><input class="field" style="width:110px" type="number" inputmode="numeric" id="ex-amt" placeholder="금액" />
         <select class="field" id="ex-cat">${cats.map((c) => `<option>${c}</option>`).join('')}</select>
@@ -717,6 +723,7 @@ export const RENDER = {
       m.expenses.push({ id: uid(), date: ymd(), amount, cat: $('#ex-cat', el).value, memo: $('#ex-memo', el).value.trim() }); changed();
     };
     $$('[data-exdel]', el).forEach((b) => b.onclick = () => { m.expenses = m.expenses.filter((x) => x.id !== b.dataset.exdel); changed(); });
+    bindPending(el, changed);
   },
 
   routine(el) {
@@ -770,19 +777,19 @@ for (const a of AGENTS.filter((x) => x.lead)) {
     $$('[data-go]', el).forEach((li) => li.onclick = () => ctx.openAgent?.(li.dataset.go));
   };
 }
-function logPanel(el, key, label, icon, agentId) {
+function logPanel(el, key, label, icon, agentId, noSay = false) {
   const h = state.data.health.log, t = h[ymd()]?.[key] || 0;
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return ymd(d); });
   const max = Math.max(60, ...days.map((d) => h[d]?.[key] || 0));
   el.innerHTML = `
-    <div class="say">${esc(FACTS[agentId]().join(' '))}</div>
+    ${noSay ? '' : `<div class="say">${esc(FACTS[agentId]().join(' '))}</div>`}
     <div class="stats"><div class="stat"><b>${t}</b><span>오늘(분)</span></div><div class="stat"><b>${weekSum(key)}</b><span>이번 주(분)</span></div><div class="stat"><b>${days.filter((d) => h[d]?.[key]).length}/7</b><span>한 날</span></div></div>
     <div class="inline">${icon} <button class="btn btn-small" data-add="10">+10분</button><button class="btn btn-small" data-add="30">+30분</button><button class="btn btn-small" data-add="60">+60분</button>
       <button class="btn btn-small btn-ghost" data-act="reset">오늘 초기화</button></div>
     <div class="bars">${days.map((d) => `<div class="bar" title="${d}"><div class="stack"><i class="${key === 'exercise' ? 'ex' : 'st'}" style="height:${(h[d]?.[key] || 0) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`).join('')}</div>
     <div class="s muted">최근 7일 ${label} 시간</div>`;
   $$('[data-add]', el).forEach((b) => b.onclick = () => {
-    h[ymd()] = { exercise: 0, study: 0, ...h[ymd()] }; h[ymd()][key] += +b.dataset.add; changed();
+    h[ymd()] = { exercise: 0, study: 0, growth: 0, ...h[ymd()] }; h[ymd()][key] += +b.dataset.add; changed();
     ctx.say(agentId, pickOne(['좋아요! 기록했어요!', '꾸준함 최고예요!', '오늘도 한 걸음!']));
   });
   $('[data-act=reset]', el).onclick = () => { if (h[ymd()]) { h[ymd()][key] = 0; changed(); } };

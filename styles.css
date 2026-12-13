@@ -326,3 +326,7 @@ body[data-view=settings] .view-list { display: none; }
 
 /* 팀장 표시 */
 .lead-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-style: normal; font-weight: 700; line-height: 15px; color: #5a3a00; background: #f2c14e; vertical-align: 1px; }
+
+/* 지원: 폰 지출 알림 연결 */
+.link-phone { margin: 8px 0; } .link-phone summary { cursor: pointer; font-weight: 700; }
+.link-phone code { word-break: break-all; font-size: 11px; } .link-phone ol { padding-left: 18px; margin: 6px 0; }
