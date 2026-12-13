@@ -6,7 +6,8 @@ import { loadHealth } from './health.js';
 import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
-import { createOffice, spritePortrait } from './office.js';
+import { createOffice, spritePortrait, BOSS_LOOK } from './office.js';
+import { createTalk } from './talk.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -14,9 +15,11 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: openMe,
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: openMe, onInteract: (t) => (t.type === 'staff' ? talkTo(t.id) : talk.device(t)),
+    meName: () => '사장님',
     onEmpty: () => { if (!$('#vn').hidden) endScript(); } });   // 대화창 밖 사무실을 탭하면 닫기
   buildDialog();
+  talk = createTalk({ office, go: (sc, o) => (sc.length ? runScript(sc, o) : endScript()), openAgent: (id) => { endScript(); openAgent(id); }, openMe: () => { endScript(); openMe(); } });
   const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋'; b.title = '브리핑'; b.setAttribute('aria-label', '브리핑'); b.onclick = startBriefing;
   $('#office').appendChild(b);
 }
@@ -120,6 +123,11 @@ function closeAgent() {
 // ================= 대화창 (타이쿤 스타일) =================
 // 한 줄마다 말하는 직원이 바뀔 수 있는 대본 [{id, text}] — 비서 클릭, 아침 브리핑, 알림이 모두 같은 창을 씀
 const dlg = { script: [], i: 0, typing: null, full: '', id: null, kind: null, onEnd: null };
+let talk = null;
+// 사장님이 직원에게 다가가 말 걸기 (직원은 그 자리에 멈춰 사장님을 봄)
+function talkTo(id) { if (dlg.kind === 'briefing') return; state.selected = id; office?.select(id); talk.staff(id); }
+// 직원이 아닌 화자: 사장님(나)·바리스타·기기(sys:아이콘 이름)
+const PSEUDO = { me: { id: 'me', name: '사장님', look: BOSS_LOOK, color: '#b07a2a' }, barista: { id: 'barista', name: '바리스타', look: { hair: 'bun', hc: '#3a2a20', shirt: '#2f2f35' }, color: '#8a5a3a' } };
 function buildDialog() {
   const el = document.createElement('div');
   el.className = 'vn'; el.id = 'vn'; el.hidden = true;
@@ -129,11 +137,15 @@ function buildDialog() {
       <div class="vn-text"></div>
       <div class="vn-next" aria-hidden="true">▼</div>
       <div class="vn-actions" hidden></div>
+      <div class="vn-choices" hidden></div>
       <button class="vn-skip" data-act="skip" hidden>건너뛰기 ⏭</button>
     </div>`;
   $('#office').appendChild(el);
   $('.vn-box', el).onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
+    const ch = e.target.closest('[data-ch]');
+    if (ch) return choose(+ch.dataset.ch);
+    if (act === 'chat') { const id = dlg.id; return talkTo(id); }
     if (act === 'work') { const id = dlg.id; endScript(); return openAgent(id); }
     if (act === 'close' || act === 'skip') return endScript();
     advance();
@@ -141,7 +153,16 @@ function buildDialog() {
 }
 function portraitOf(a) { const p = profile(a); return { src: p.cutout || spritePortrait(a, 240), cut: !!p.cutout }; }
 function speaker(id) {
-  const a = agentById(id), p = profile(a), el = $('#vn'), img = $('.vn-portrait', el), pr = portraitOf(a);
+  const el = $('#vn'), img = $('.vn-portrait', el);
+  if (!agentById(id)) {   // 사장님·바리스타·기기
+    const ps = PSEUDO[id], sysName = id.startsWith('sys:') ? id.slice(4) : null;
+    img.hidden = !ps; img.dataset.id = id;
+    if (ps) { img.classList.add('critter'); img.src = spritePortrait(ps, 240); }
+    $('.vn-name', el).textContent = ps ? ps.name : sysName; $('.vn-name', el).style.setProperty('--c', ps ? ps.color : '#5b6b80');
+    return;
+  }
+  img.hidden = false;
+  const a = agentById(id), p = profile(a), pr = portraitOf(a);
   if (img.dataset.id !== id) {
     img.dataset.id = id; img.classList.toggle('critter', !pr.cut); img.src = pr.src;
     img.classList.remove('pop'); void img.offsetWidth; img.classList.add('pop');
@@ -152,7 +173,8 @@ function runScript(script, { kind = 'talk', id = null, onEnd = null } = {}) {
   closeAgent();
   Object.assign(dlg, { script, i: 0, id, kind, onEnd });
   const el = $('#vn'); el.hidden = false; $('.vn-portrait', el).dataset.id = '';
-  $('.vn-skip', el).hidden = kind === 'talk';
+  $('.vn-skip', el).hidden = kind === 'talk' || kind === 'chat';
+  office?.lock(true);
   typeLine();
 }
 function showDialog(id) {
@@ -165,18 +187,29 @@ function typeLine() {
   const el = $('#vn'), t = $('.vn-text', el), line = dlg.script[dlg.i];
   speaker(line.id); if (dlg.kind !== 'talk') office?.select(line.id);
   dlg.full = line.text; let n = 0; t.textContent = '';
-  $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true;
+  $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true; $('.vn-choices', el).hidden = true;
   clearInterval(dlg.typing);
   dlg.typing = setInterval(() => { t.textContent = dlg.full.slice(0, ++n); if (n >= dlg.full.length) finishLine(); }, 26);
 }
 function finishLine() {
   clearInterval(dlg.typing); dlg.typing = null;
   const el = $('#vn'); $('.vn-text', el).textContent = dlg.full;
-  const last = dlg.i >= dlg.script.length - 1, acts = $('.vn-actions', el);
+  const last = dlg.i >= dlg.script.length - 1, acts = $('.vn-actions', el), line = dlg.script[dlg.i];
+  if (line.choices) {   // 선택지: 번호 키(1~9)로도 고를 수 있음
+    const box = $('.vn-choices', el); box.hidden = false; $('.vn-next', el).hidden = true; acts.hidden = true;
+    box.innerHTML = line.choices.map((c, i) => `<button class="vn-choice" data-ch="${i}"><i>${i + 1}</i>${esc(c.label)}</button>`).join('');
+    return;
+  }
   $('.vn-next', el).hidden = last; acts.hidden = !last;
-  if (last) acts.innerHTML = dlg.kind === 'talk'
-    ? '<button class="vn-btn" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>'
+  if (last) acts.innerHTML = dlg.kind === 'chat'
+    ? `${dlg.id ? '<button class="vn-btn" data-act="chat">💬 더 이야기하기</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">닫기</button>`
+    : dlg.kind === 'talk'
+    ? '<button class="vn-btn" data-act="chat">💬 대화하기</button><button class="vn-btn ghost" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>'
     : `${dlg.id ? '<button class="vn-btn" data-act="work">📋 자세히</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">${dlg.kind === 'briefing' ? '브리핑 끝' : '확인'}</button>`;
+}
+function choose(i) {
+  const c = dlg.script[dlg.i]?.choices?.[i]; if (!c || dlg.typing) return;
+  c.run();
 }
 function advance() {
   if (dlg.typing) return finishLine();
@@ -185,6 +218,7 @@ function advance() {
 function endScript() {
   clearInterval(dlg.typing); dlg.typing = null;
   const el = $('#vn'); if (el) el.hidden = true;
+  office?.lock(false);
   const cb = dlg.onEnd; Object.assign(dlg, { script: [], kind: null, onEnd: null });
   if ($('#agent-panel').hidden) { state.selected = null; office?.select(null); }
   dlg.id = null; cb?.();
@@ -557,6 +591,25 @@ $('#btn-logout').onclick = async () => {
 };
 $('#panel-close').onclick = closeAgent;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDialog(); closeAgent(); } });
+// 사장님 이동: WASD·방향키 (한글 입력 상태여도 되도록 e.code), E·스페이스·엔터로 대화/사용, 대화 중에는 숫자 키로 선택
+const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+const typingIn = (e) => e.target.closest?.('input, textarea, select, [contenteditable="true"]');
+const officeShown = () => office && !$('#app').hidden && document.body.dataset.view !== 'settings' && $('#office').offsetParent !== null;
+document.addEventListener('keydown', (e) => {
+  if (typingIn(e) || e.ctrlKey || e.metaKey || e.altKey || !officeShown()) return;
+  const vnOpen = !$('#vn').hidden;
+  if (vnOpen) {
+    const n = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (n) { e.preventDefault(); return choose(+n[2] - 1); }
+    if (['KeyE', 'Space', 'Enter'].includes(e.code) && !e.repeat) { e.preventDefault(); if (!dlg.script[dlg.i]?.choices || dlg.typing) advance(); }
+    return;
+  }
+  const d = MOVE_KEYS[e.code];
+  if (d) { e.preventDefault(); office.hold(d, true); return; }
+  if (['KeyE', 'Space', 'Enter'].includes(e.code) && !e.repeat && $('#agent-panel').hidden) { e.preventDefault(); office.interact(); }
+});
+document.addEventListener('keyup', (e) => { const d = MOVE_KEYS[e.code]; if (d) office?.hold(d, false); });
+window.addEventListener('blur', () => Object.values(MOVE_KEYS).forEach((d) => office?.hold(d, false)));
 if (!cloud.enabled) $('#setup-hint').open = true;
 resumeSession().catch((e) => { $('#login-msg').textContent = `로그인 확인 실패: ${e.message}`; });
 

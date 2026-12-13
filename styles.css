@@ -341,3 +341,26 @@ body[data-view=settings] .view-list { display: none; }
 .me-k { flex: none; width: 52px; font-size: 13px; opacity: .65; }
 .me-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-who { flex: none; font-size: 12px; opacity: .6; }
+
+/* 대화 선택지 */
+.vn-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 10px; }
+.vn-choice { display: flex; align-items: center; gap: 6px; text-align: left; border: 1.5px solid #c9b07a; background: rgba(201,176,122,.12); color: #f1e6cc;
+  font: inherit; font-size: 13px; font-weight: 600; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+.vn-choice:hover { background: #c9b07a; color: #23202a; }
+.vn-choice i { font-style: normal; font-size: 11px; opacity: .6; min-width: 10px; }
+@media (hover: none) { .vn-choice i { display: none; } }
+
+/* 사장님 이동: 화면 방향키(폰) · 키 안내(PC) */
+.office-pad { position: absolute; right: 12px; bottom: 12px; z-index: 40; display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 3px;
+  user-select: none; -webkit-user-select: none; touch-action: none; }
+.office-pad button { border: 0; border-radius: 12px; background: rgba(30,28,40,.62); color: #fff; font-size: 18px; cursor: pointer; backdrop-filter: blur(4px); -webkit-tap-highlight-color: transparent; }
+.office-pad button.on { background: rgba(53,99,217,.9); }
+.office-pad [data-d=up] { grid-column: 2; grid-row: 1; } .office-pad [data-d=left] { grid-column: 1; grid-row: 2; }
+.office-pad [data-d=right] { grid-column: 3; grid-row: 2; } .office-pad [data-d=down] { grid-column: 2; grid-row: 3; }
+.office-pad .act { grid-column: 2; grid-row: 2; font-size: 11px; font-weight: 700; line-height: 1.15; padding: 2px; word-break: keep-all; overflow: hidden; }
+.office-pad .act:not(:disabled) { background: rgba(53,99,217,.92); }
+.office-pad .act:disabled { opacity: .55; }
+.office-pad.fine { display: flex; grid-template-columns: none; grid-template-rows: none; align-items: center; gap: 8px; }
+.office-pad.fine .keyhint { font-size: 12px; color: #fff; background: rgba(30,28,40,.6); padding: 6px 10px; border-radius: 999px; }
+.office-pad.fine .act { font-size: 12px; padding: 6px 12px; border-radius: 999px; height: auto; }
+.vn:not([hidden]) ~ .office-pad { display: none; }

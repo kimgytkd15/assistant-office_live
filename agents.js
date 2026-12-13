@@ -271,6 +271,9 @@ const profileName = (a) => state.data.agentProfiles[a.id]?.name || a.name;
 const hasBatchim = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 !== 0; };
 const withName = (t, name) => t.replace(/\{name\}(이에요|예요)/, name + (hasBatchim(name) ? '이에요' : '예요')).replace(/\{name\}/g, name);
 // 아침 브리핑에서 담당자가 말할 한 줄
+// 대화(talk.js)용: 담당 업무 사실 몇 줄, 잡담 문장
+export const factsOf = (id) => { try { return (isDev(id) ? devFacts(id) : FACTS[id]?.()) || []; } catch { return []; } };
+export const chatOf = (id) => PERSONA[id]?.chat || [];
 export const briefLine = (id) => (isDev(id) ? devBrief(id) : FACTS[id] ? FACTS[id]()[0] : '');
 // 팀장: 팀원 현황 한 줄
 function teamLine(a) {

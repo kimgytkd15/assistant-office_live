@@ -145,6 +145,20 @@ const ROOMS = [
   { cap: 6, spots: [[3, 26, 'up'], [4, 26, 'up'], [5, 26, 'up'], [6, 26, 'up'], [7, 26, 'up'], [8, 26, 'up'], [2, 24, 'right'], [2, 25, 'right'], [9, 24, 'left'], [9, 25, 'left']] },
 ];
 const HUDDLE_ICONS = ['💬', '📊', '🗣️', '💡'];
+// 사장님(나)이 다가가서 쓸 수 있는 기기. range: 이 거리(타일) 안이면 상호작용
+export const DEVICES = [
+  { kind: 'chair', x: 3, y: 2, label: '내 자리', icon: '🪑', range: 0.6 },
+  { kind: 'barista', x: 17, y: 1, label: '바리스타', icon: '☕', range: 2.3 },
+  { kind: 'water', x: 35, y: 5, label: '정수기', icon: '🚰' }, { kind: 'water', x: 29, y: 17, label: '정수기', icon: '🚰' },
+  { kind: 'microwave', x: 37, y: 1, label: '전자레인지', icon: '🍱' }, { kind: 'fridge', x: 38, y: 1, label: '냉장고', icon: '🧊' },
+  { kind: 'snack', x: 38, y: 4, label: '간식 바구니', icon: '🍪' },
+  { kind: 'vending', x: 38, y: 19, label: '자판기', icon: '🥤' }, { kind: 'vending', x: 37, y: 19, label: '자판기', icon: '🥤' }, { kind: 'vending', x: 23, y: 17, label: '자판기', icon: '🥤' },
+  { kind: 'arcade', x: 31, y: 26, label: '오락기', icon: '🕹️' },
+  { kind: 'printer', x: 34, y: 15, label: '프린터', icon: '🖨️' }, { kind: 'printer', x: 37, y: 15, label: '프린터', icon: '🖨️' },
+];
+const CAFE_SPOTS = BREAK.filter((b) => b[3] && floor[b[1]][b[0]] === 'cafe').map((b) => [b[0], b[1], b[2]]);
+export const BOSS_LOOK = { hair: 'short', hc: '#2a2420', shirt: '#2b2f3a' };
+const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 const walkable = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && !wall[y][x] && !blocked.has(K(x, y));
 function bfs(from, to) {
@@ -266,13 +280,8 @@ function drawObj(g, o, now) {
       g.fillStyle = '#f39c4a'; g.fillRect(x + w / 2 + Math.sin(now / 900) * 14, y + h / 2 - 2, 6, 3); break;
     case 'bench': R(0, 4, 32, 6, '#a77a4f'); R(2, 10, 2, 4, '#6d4d33'); R(28, 10, 2, 4, '#6d4d33'); break;
     case 'antiquedesk': R(0, 1, 48, 13, '#4a2c1a'); R(0, 1, 48, 10, '#6b3f24'); R(1, 2, 46, 1, '#c9a25a'); R(4, 4, 8, 5, '#2d4a2f'); R(30, 3, 6, 4, '#f3ead6'); R(40, 2, 3, 6, '#c9a25a'); R(41, 1, 1, 2, '#f6e7a8'); break;
-    case 'boss': {   // 사장님(나): 등받이 높은 가죽 의자에 앉아 있음
-      R(3, -10, 10, 14, '#5a1f1f'); R(4, -9, 8, 12, '#7a2a2a'); R(4, -9, 8, 1, '#c9a25a');
-      person(g, x + 16, y + 30, { hair: 'short', hc: '#2a2420', shirt: '#2b2f3a' }, 'down', 0, true, 0);
-      g.fillStyle = '#c9a25a'; g.fillRect(x + 14, y + 16, 4, 3);
-      g.font = 'bold 11px "Noto Sans KR", sans-serif'; const tw = g.measureText('사장님').width + 12;
-      g.fillStyle = 'rgba(120,60,20,.9)'; g.beginPath(); g.roundRect(x + 16 - tw / 2, y - 26, tw, 17, 8); g.fill();
-      g.fillStyle = '#fff3d6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('사장님', x + 16, y - 17); break; }
+    case 'boss':   // 사장님 의자(등받이 높은 가죽 의자). 앉아 있는 사람은 '나' 캐릭터로 따로 그림
+      R(3, -10, 10, 14, '#5a1f1f'); R(4, -9, 8, 12, '#7a2a2a'); R(4, -9, 8, 1, '#c9a25a'); break;
     case 'bookcase': R(0, -10, o.w * 16, 24, '#4a2c1a'); for (let r = 0; r < 3; r++) { R(1, -9 + r * 7, o.w * 16 - 2, 1, '#2e1a0f'); for (let i = 0; i < o.w * 5; i++) R(2 + i * 3, -8 + r * 7, 2, 6, ['#8a2f2f', '#2f4a6b', '#c9a25a', '#3d5a3a', '#6b4a8a'][(i + r * 2) % 5]); } break;
     case 'globe': R(6, 10, 4, 4, '#4a2c1a'); R(7, 8, 2, 2, '#c9a25a'); g.fillStyle = '#4f86b8'; g.beginPath(); g.arc(x + 16, y + 9, 8, 0, 7); g.fill(); g.fillStyle = '#7cb36a'; g.fillRect(x + 12, y + 5, 5, 4); g.fillRect(x + 17, y + 10, 4, 3); break;
     case 'grandclock': R(3, -12, 10, 26, '#4a2c1a'); R(5, -10, 6, 6, '#f3ead6'); R(7, -8, 1, 3, '#2a2420'); R(7, -2, 2, 10, '#c9a25a'); g.fillStyle = '#c9a25a'; g.beginPath(); g.arc(x + 16 + Math.sin(now / 500) * 3, y + 16, 3, 0, 7); g.fill(); break;
@@ -325,7 +334,7 @@ function paintStatic(g) {
 }
 
 // ================== 오피스 생성 ==================
-export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty, onBoss }) {
+export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty, onBoss, onInteract, meName = () => '사장님' }) {
   host.innerHTML = '';
   const cv = document.createElement('canvas'); cv.className = 'office-canvas'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '비서실 사무실 지도');
   host.appendChild(cv);
@@ -358,6 +367,43 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const byId = (id) => actors.find((x) => x.a.id === id);
   const taken = new Map();       // "x,y" → 직원 id (자리 예약)
   let selected = null, scene = null;
+
+  // ---------- 나(사장님): WASD·방향키·화면 방향키로 이동, 가까운 직원·기기와 상호작용 ----------
+  const me = { x: 3, y: 2, tx: 3, ty: 2, dir: 'down', moving: false, item: null, itemUntil: 0, bubble: null, bubbleUntil: 0, hit: null, hx: 0, hy: 0 };
+  const held = [];               // 누르고 있는 방향 (마지막에 누른 쪽 우선)
+  let target = null, follow = false, locked = false;
+  const tileBubbles = [];        // 기기 위 말풍선 { x, y, text, until }
+  const canStand = (x, y) => (x === 3 && y === 2) || walkable(x, y);
+  function stepMe(dt) {
+    if (locked) { held.length = 0; }
+    const sp = 4.6 * dt / 1000;
+    if (me.x === me.tx && me.y === me.ty) {
+      const d = held[held.length - 1];
+      if (!d) { me.moving = false; return; }
+      me.dir = d; const [dx, dy] = DIRV[d], nx = me.tx + dx, ny = me.ty + dy;
+      if (!canStand(nx, ny)) { me.moving = false; return; }
+      me.tx = nx; me.ty = ny; me.moving = true; follow = true;
+    }
+    const dx = me.tx - me.x, dy = me.ty - me.y, d = Math.hypot(dx, dy);
+    if (d <= sp) { me.x = me.tx; me.y = me.ty; } else { me.x += dx / d * sp; me.y += dy / d * sp; }
+  }
+  function findTarget() {
+    let best = null, bd = 1e9;
+    for (const ac of actors) { const d = Math.hypot(ac.x - me.x, ac.y - me.y); if (d < 2.2 && d < bd) { bd = d; best = { type: 'staff', id: ac.a.id }; } }
+    for (const dv of DEVICES) { const d = Math.hypot(dv.x - me.x, dv.y - me.y) + 0.2; if (d - 0.2 <= (dv.range || 1.6) && d < bd) { bd = d; best = { type: 'device', ...dv }; } }
+    return best;
+  }
+  const sameTarget = (a, b) => (a && b ? a.type === b.type && (a.id || a.kind + a.x + ',' + a.y) === (b.id || b.kind + b.x + ',' + b.y) : a === b);
+  function interact() {
+    const t = target; if (!t || locked) return;
+    held.length = 0;
+    if (t.type === 'staff') {
+      const ac = byId(t.id);
+      if (ac) { const dx = me.x - ac.x, dy = me.y - ac.y; ac.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'up' : 'down'); }
+    }
+    onInteract?.(t);
+  }
 
   function goTo(ac, tile, dir, onArrive) {
     const from = [Math.round(ac.x), Math.round(ac.y)];
@@ -435,10 +481,19 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
         ac.hx = fx; ac.hy = fy - 22 * PX;
       } });
     }
+    {
+      const sit = me.x === 3 && me.y === 2 && !me.moving, fx = (me.x + 0.5) * T, fy = (me.y + 1) * T - (sit ? 2 : 0);
+      list.push({ z: fy + (sit ? 6 : 2), f: () => {
+        person(g, fx, fy, BOSS_LOOK, sit ? 'down' : me.dir, me.moving ? Math.floor(now / 140) % 2 : 0, sit, 0);
+        if (sit) { g.fillStyle = '#c9a25a'; g.fillRect(fx - 2, fy - 14, 4, 3); }
+        me.hx = fx; me.hy = fy - 22 * PX;
+      } });
+    }
     list.sort((p, q) => p.z - q.z).forEach((it) => it.f());
     // 이름표·상태·말풍선 (화면 좌표로)
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const ac of actors) overlay(ac, now);
+    overlayMe(now);
     if (camTarget) { camX += (camTarget[0] - camX) * 0.12; camY += (camTarget[1] - camY) * 0.12; clampCam(); if (Math.hypot(camTarget[0] - camX, camTarget[1] - camY) < 2) camTarget = null; }
   }
   const MOODC = { urgent: '#e5534b', busy: '#f0a030', idle: '#3fbf6f' };
@@ -470,6 +525,36 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     const s = zoom;
     ac.hit = { x: sx - Math.max(nw / 2, 14 * s), y: ny - 6, w: Math.max(nw, 28 * s), h: (ac.hy ? (toScreen(0, ac.hy + 22 * PX)[1] - ny) : 40) + 6 };
   }
+  function bubbleAt(sx, sy, text) {
+    g.font = '500 12px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let t = text; while (g.measureText(t).width > 200 && t.length > 4) t = t.slice(0, -2); if (t !== text) t += '…';
+    const bw = g.measureText(t).width + 16, bx = Math.max(4, Math.min(cw - bw - 4, sx - bw / 2)), by = sy - 28;
+    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(bx, by, bw, 22, 10); g.fill(); g.beginPath(); g.moveTo(sx - 5, by + 22); g.lineTo(sx + 5, by + 22); g.lineTo(sx, by + 28); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1; g.beginPath(); g.roundRect(bx, by, bw, 22, 10); g.stroke();
+    g.fillStyle = '#2b2830'; g.fillText(t, bx + bw / 2, by + 11.5);
+  }
+  function overlayMe(now) {
+    const [sx, sy] = toScreen(me.hx, me.hy), name = meName();
+    g.font = '700 11px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const nw = g.measureText(name).width + 16, ny = sy - 18;
+    g.fillStyle = 'rgba(120,60,20,.92)'; g.beginPath(); g.roundRect(sx - nw / 2, ny, nw, 17, 8.5); g.fill();
+    g.fillStyle = '#fff3d6'; g.fillText(name, sx, ny + 9);
+    if (me.item) { g.font = '16px sans-serif'; g.fillText(me.item, sx + 14 * zoom, sy + 26 * zoom); }
+    if (me.bubble) bubbleAt(sx, ny - 2, me.bubble);
+    me.hit = { x: sx - Math.max(nw / 2, 14 * zoom), y: ny - 6, w: Math.max(nw, 28 * zoom), h: (toScreen(0, me.hy + 22 * PX)[1] - ny) + 6 };
+    for (const b of tileBubbles) { const [bx, by] = toScreen((b.x + 0.5) * T, b.y * T - 10); bubbleAt(bx, by, b.text); }
+    // 상호작용 대상 표시 (키보드: E)
+    if (target && !locked) {
+      let tx, ty, label;
+      if (target.type === 'staff') { const ac = byId(target.id); if (!ac) return; [tx, ty] = toScreen(ac.hx, ac.hy); ty -= 44; label = '💬 대화'; }
+      else { [tx, ty] = toScreen((target.x + 0.5) * T, target.y * T - 6); label = `${target.icon} ${target.label}`; }
+      if (!coarse) label += '  [E]';
+      g.font = '700 11px "Noto Sans KR", sans-serif';
+      const w = g.measureText(label).width + 16, y = ty - 22 + Math.sin(now / 260) * 1.5;
+      g.fillStyle = 'rgba(53,99,217,.95)'; g.beginPath(); g.roundRect(tx - w / 2, y, w, 19, 9.5); g.fill();
+      g.fillStyle = '#fff'; g.fillText(label, tx, y + 10);
+    }
+  }
   function drawMini() {
     const m = mini.getContext('2d'); m.imageSmoothingEnabled = false; m.drawImage(bg, 0, 0, mini.width, mini.height);
   }
@@ -478,6 +563,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(cw, ch), k = mini.width / (W * T);
     m.strokeStyle = '#fff'; m.lineWidth = 2; m.strokeRect(x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k);
     for (const ac of actors) { m.fillStyle = MOODC[ac.mood]; m.fillRect((ac.x + 0.3) * T * k, (ac.y + 0.3) * T * k, 4, 4); }
+    m.fillStyle = '#ffd24a'; m.strokeStyle = '#7a3c14'; m.lineWidth = 1; m.fillRect((me.x + 0.2) * T * k, (me.y + 0.2) * T * k, 6, 6); m.strokeRect((me.x + 0.2) * T * k, (me.y + 0.2) * T * k, 6, 6);
   }
 
   // ---------- 루프 ----------
@@ -490,6 +576,13 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
       for (let rem = dt; rem > 0; rem -= 60) step(ac, Math.min(60, rem));
       if (ac.bubble && now > ac.bubbleUntil) ac.bubble = null;
     }
+    for (let rem = dt; rem > 0; rem -= 60) stepMe(Math.min(60, rem));
+    if (follow && me.moving && !drag) camTarget = [(me.x + 0.5) * T, (me.y + 0.5) * T];
+    if (!me.moving) follow = false;
+    const t = findTarget(); if (!sameTarget(t, target)) { target = t; updatePad(); }
+    if (me.bubble && now > me.bubbleUntil) me.bubble = null;
+    if (me.item && now > me.itemUntil) me.item = null;
+    for (let i = tileBubbles.length - 1; i >= 0; i--) if (now > tileBubbles[i].until) tileBubbles.splice(i, 1);
     draw(now);
     if (now - miniT > 500) { drawMiniView(); miniT = now; }
     raf = requestAnimationFrame(frame);
@@ -508,14 +601,34 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const end = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
     if (drag && !drag.moved && e.type === 'pointerup') { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       const hit = [...actors].reverse().find((ac) => ac.hit && x >= ac.hit.x && x <= ac.hit.x + ac.hit.w && y >= ac.hit.y && y <= ac.hit.y + ac.hit.h);
-      // 사장실 의자(나)를 탭하면 내 정보
-      const wx = (x - cw / 2) / zoom + camX, wy = (y - ch / 2) / zoom + camY;
-      const boss = !hit && wx >= 3 * T - 6 && wx <= 4 * T + 6 && wy >= 2 * T - 30 && wy <= 3 * T + 8;
+      // 나(사장님)를 탭하면 내 정보
+      const boss = !hit && me.hit && x >= me.hit.x && x <= me.hit.x + me.hit.w && y >= me.hit.y && y <= me.hit.y + me.hit.h;
       if (hit) onClick(hit.a.id); else if (boss && onBoss) onBoss(); else onEmpty?.(); }   // 직원이 아닌 곳을 탭하면 대화창 닫기
     if (!pts.size) drag = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.45, Math.min(2, zoom * (e.deltaY > 0 ? 0.9 : 1.1))); clampCam(); }, { passive: false });
   mini.addEventListener('click', (e) => { const r = mini.getBoundingClientRect(); camTarget = [(e.clientX - r.left) / r.width * W * T, (e.clientY - r.top) / r.height * H * T]; });
+
+  const coarse = matchMedia('(hover: none), (pointer: coarse)').matches;
+  const pad = document.createElement('div'); pad.className = 'office-pad' + (coarse ? '' : ' fine');
+  pad.innerHTML = coarse ? `<button data-d="up" aria-label="위">▲</button><button data-d="left" aria-label="왼쪽">◀</button>
+    <button class="act" data-act aria-label="상호작용" disabled>·</button><button data-d="right" aria-label="오른쪽">▶</button><button data-d="down" aria-label="아래">▼</button>`
+    : `<div class="keyhint">WASD·방향키 이동 · E 대화/사용</div><button class="act" data-act disabled>·</button>`;
+  host.appendChild(pad);
+  const actBtn = pad.querySelector('[data-act]');
+  function updatePad() {
+    actBtn.disabled = !target;
+    actBtn.textContent = !target ? (coarse ? '·' : '가까이 가면 대화·사용') : target.type === 'staff' ? `💬 ${profileOf(byId(target.id).a).name}` : `${target.icon} ${target.label}`;
+  }
+  pad.querySelectorAll('[data-d]').forEach((b) => {
+    const d = b.dataset.d, on = (e) => { e.preventDefault(); if (!held.includes(d)) held.push(d); b.classList.add('on'); },
+      off = () => { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', (e) => { try { b.setPointerCapture(e.pointerId); } catch { /* 무시 */ } on(e); });
+    b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  actBtn.addEventListener('click', (e) => { e.preventDefault(); interact(); });
+  updatePad();
 
   new ResizeObserver(layout).observe(host); layout();
   raf = requestAnimationFrame(frame);
@@ -525,6 +638,26 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   // ---------- 장면: 아침 브리핑 / 알림 ----------
   const arrive = (list, ms) => new Promise((res) => { const t0 = performance.now(); const chk = () => (list.every((ac) => !ac.path.length) || performance.now() - t0 > ms ? res() : setTimeout(chk, 200)); chk(); });
   return {
+    // 나(사장님)
+    hold(dir, on) { const i = held.indexOf(dir); if (on && i < 0) held.push(dir); if (!on && i >= 0) held.splice(i, 1); },
+    interact,
+    lock(on) { locked = !!on; held.length = 0; if (on) { actBtn.disabled = true; } else updatePad(); },
+    meSay(text, ms = 3000) { me.bubble = text; me.bubbleUntil = performance.now() + ms; },
+    setItem(icon, ms = 60000) { me.item = icon; me.itemUntil = performance.now() + ms; },
+    sayTile(x, y, text, ms = 3000) { tileBubbles.push({ x, y, text, until: performance.now() + ms }); },
+    focusMe() { camTarget = [(me.x + 0.5) * T, (me.y + 0.5) * T]; },
+    // 직원을 회의실(room)이나 카페(cafe)로 부름 → 90초 뒤 자리로
+    callTo(id, where) {
+      const ac = byId(id); if (!ac) return false;
+      const spots = (where === 'cafe' ? CAFE_SPOTS : ROOMS.flatMap((r) => r.spots)).filter((s) => !taken.has(K(s[0], s[1])));
+      if (!spots.length) return false;
+      spots.sort((a, b) => Math.hypot(a[0] - me.x, a[1] - me.y) - Math.hypot(b[0] - me.x, b[1] - me.y));
+      const s = spots[0];
+      ac.scene = 'called'; ac.huddle = where === 'room'; reserve(ac, s); ac.mode = 'walk'; ac.icon = null;
+      goTo(ac, s, s[2], () => { ac.mode = 'break'; ac.sitBreak = true; ac.icon = where === 'cafe' ? '☕' : '📊'; });
+      setTimeout(() => { ac.scene = null; ac.huddle = false; ac.icon = null; ac.until = 0; ac.breakTrip = false; ac.mode = 'sit'; plan(ac, performance.now(), true); }, 90000);
+      return true;
+    },
     say(id, text, ms = 3500) { const ac = byId(id); if (ac) { ac.bubble = text; ac.bubbleUntil = performance.now() + ms; } },
     setBadge(id, n) { const ac = byId(id); if (ac) ac.badge = n; },
     select(id) { selected = id; if (id) this.focus(id); },
