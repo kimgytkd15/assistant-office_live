@@ -14,7 +14,7 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog,
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: openMe,
     onEmpty: () => { if (!$('#vn').hidden) endScript(); } });   // 대화창 밖 사무실을 탭하면 닫기
   buildDialog();
   const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋'; b.title = '브리핑'; b.setAttribute('aria-label', '브리핑'); b.onclick = startBriefing;
@@ -42,6 +42,35 @@ function refresh() {
   $('#roster').scrollLeft = keepX; $$('#roster .dept-list').forEach((e, i) => { e.scrollTop = keepY[i] || 0; });
   $$('#roster button').forEach((b) => b.onclick = () => { showDialog(b.dataset.id); toOffice(); });
   $('#nav-badge').textContent = state.data.items.filter((i) => !i.done).length || '';
+}
+
+// ================= 내 정보 (사장님 캐릭터) =================
+const ME_LINES = [['tasks', '할 일'], ['calendar', '일정'], ['mail', '메일'], ['money', '지출'], ['fitness', '운동'], ['study', '학습'], ['commute', '근태'], ['route', '출근길']];
+function openMe() {
+  if (!$('#vn').hidden) endScript();
+  state.selected = null; office?.select(null);
+  if (mobile()) showView('office');
+  const u = state.user || {}, demo = state.mode === 'demo';
+  const pic = u.picture ? `<img class="me-pic" src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer" />` : '<div class="me-pic me-pic-empty">👤</div>';
+  $('#panel-head').innerHTML = `${pic}
+    <div class="grow"><h3>${esc(u.name || '사장님')}</h3><div class="role">사장 · 비서실 대표</div><div class="state">${demo ? '🧪 데모 모드' : `🔐 ${esc(u.email || '')}`}</div></div>`;
+  const rows = ME_LINES.filter(([id]) => agentById(id)).map(([id, label]) => {
+    const a = agentById(id);
+    return `<button class="me-row" data-me="${id}"><span class="me-k">${label}</span><span class="me-v">${esc(statusOf(id))}</span><span class="me-who">${esc(profile(a).name)} ›</span></button>`;
+  }).join('');
+  $('#panel-body').innerHTML = `
+    <h4>오늘 한눈에</h4>
+    <div class="me-list">${rows}</div>
+    <h4>내 계정</h4>
+    <div class="me-list">
+      <div class="me-row static"><span class="me-k">로그인</span><span class="me-v">${demo ? '데모 (이 기기에만 저장)' : 'Google 계정'}</span></div>
+      ${u.email ? `<div class="me-row static"><span class="me-k">이메일</span><span class="me-v">${esc(u.email)}</span></div>` : ''}
+      <div class="me-row static"><span class="me-k">직원</span><span class="me-v">${AGENTS.length}명 · ${DEPTS.length}개 팀</span></div>
+    </div>
+    <div class="row"><button class="btn btn-small" data-me-settings>⚙️ 설정 열기</button></div>`;
+  $('#panel-body').querySelectorAll('[data-me]').forEach((b) => { b.onclick = () => openAgent(b.dataset.me); });
+  $('[data-me-settings]', $('#panel-body')).onclick = () => { $('#agent-panel').hidden = true; openSettings(); };
+  $('#agent-panel').hidden = false;
 }
 
 // ================= 비서 패널 =================

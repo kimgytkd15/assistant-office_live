@@ -330,3 +330,13 @@ body[data-view=settings] .view-list { display: none; }
 /* 지원: 폰 지출 알림 연결 */
 .link-phone { margin: 8px 0; } .link-phone summary { cursor: pointer; font-weight: 700; }
 .link-phone code { word-break: break-all; font-size: 11px; } .link-phone ol { padding-left: 18px; margin: 6px 0; }
+
+/* 내 정보 (사장님) */
+.me-pic { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
+.me-pic-empty { display: grid; place-items: center; background: #3a3f4b; font-size: 30px; }
+.me-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.me-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.me-row.static { cursor: default; }
+.me-k { flex: none; width: 52px; font-size: 13px; opacity: .65; }
+.me-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-who { flex: none; font-size: 12px; opacity: .6; }

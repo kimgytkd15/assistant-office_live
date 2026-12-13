@@ -25,9 +25,9 @@ const door = (x, y) => { wall[y][x] = 0; };
 
 // 바깥벽
 hWall(0, 0, W - 1); hWall(H - 1, 0, W - 1); vWall(0, 0, H - 1); vWall(W - 1, 0, H - 1);
-// 위쪽 방들: 회장실(나) ↔ 비서실장실 | 카페 | 대회의실(유리) | 탕비실
+// 위쪽 방들: 사장실(나) ↔ 비서실장실 | 카페 | 대회의실(유리) | 탕비실
 fillF(1, 1, 6, 6, 'antique'); fillF(8, 1, 13, 6, 'chief'); fillF(15, 1, 21, 6, 'cafe'); fillF(23, 1, 33, 8, 'meeting'); fillF(35, 1, 38, 8, 'tile');
-vWall(7, 0, 7); vWall(14, 0, 7); hWall(7, 0, 14); door(4, 7); door(11, 7); door(7, 3);   // 비서실장실 → 회장실 바로 연결
+vWall(7, 0, 7); vWall(14, 0, 7); hWall(7, 0, 14); door(4, 7); door(11, 7); door(7, 3);   // 비서실장실 → 사장실 바로 연결
 hWall(7, 15, 16);                                                                  // 카페는 앞이 트인 공간
 vWall(22, 0, 9); hWall(9, 22, 34, 2); vWall(34, 0, 9); door(27, 9); door(28, 9); door(29, 9);  // 대회의실 유리벽
 hWall(9, 34, 39); door(36, 9);
@@ -74,12 +74,12 @@ island(21, 21, ['devlead', 'devfront', 'devback'], ['devai', 'dev3d', 'devtrend'
 put('cabinet', 18, 10); put('cabinet', 24, 10); put('cabinet', 30, 11); put('lamp', 14, 15); put('lamp', 20, 15); put('lamp', 26, 15);
 put('cabinet', 18, 19); put('cabinet', 24, 19); put('plant', 14, 24); put('plant', 31, 15);
 
-// 회장실(나) — 앤티크
+// 사장실(나) — 앤티크
 put('antiquedesk', 2, 3, 3, 1); put('boss', 3, 2, 1, 1, true);
 put('bookcase', 1, 1, 2, 1); put('bookcase', 4, 1, 2, 1); put('globe', 6, 1); put('grandclock', 1, 5);
 put('armchair', 6, 5, 1, 1, true, { face: 'left' }); put('lamp', 6, 4, 1, 1, true); put('rug', 2, 4, 3, 2, false, { color: '#8a2f2f', persian: true });
 put('painting', 2, 0, 2, 1, false); put('fern', 1, 3);
-// 비서실장실 (회장실과 문으로 바로 연결)
+// 비서실장실 (사장실과 문으로 바로 연결)
 put('bigdesk', 9, 3, 3, 1); put('chair', 10, 2, 1, 1, false); SEATS.chief = [10, 2, 'down'];
 put('shelf', 12, 1, 2, 1); put('cabinet', 9, 1); put('sofa_v', 13, 4, 1, 2); put('rug', 9, 5, 3, 1, false, { color: '#b9a6cf' });
 put('plant', 13, 6); put('lamp', 8, 6, 1, 1, true);
@@ -266,13 +266,13 @@ function drawObj(g, o, now) {
       g.fillStyle = '#f39c4a'; g.fillRect(x + w / 2 + Math.sin(now / 900) * 14, y + h / 2 - 2, 6, 3); break;
     case 'bench': R(0, 4, 32, 6, '#a77a4f'); R(2, 10, 2, 4, '#6d4d33'); R(28, 10, 2, 4, '#6d4d33'); break;
     case 'antiquedesk': R(0, 1, 48, 13, '#4a2c1a'); R(0, 1, 48, 10, '#6b3f24'); R(1, 2, 46, 1, '#c9a25a'); R(4, 4, 8, 5, '#2d4a2f'); R(30, 3, 6, 4, '#f3ead6'); R(40, 2, 3, 6, '#c9a25a'); R(41, 1, 1, 2, '#f6e7a8'); break;
-    case 'boss': {   // 회장님(나): 등받이 높은 가죽 의자에 앉아 있음
+    case 'boss': {   // 사장님(나): 등받이 높은 가죽 의자에 앉아 있음
       R(3, -10, 10, 14, '#5a1f1f'); R(4, -9, 8, 12, '#7a2a2a'); R(4, -9, 8, 1, '#c9a25a');
       person(g, x + 16, y + 30, { hair: 'short', hc: '#2a2420', shirt: '#2b2f3a' }, 'down', 0, true, 0);
       g.fillStyle = '#c9a25a'; g.fillRect(x + 14, y + 16, 4, 3);
-      g.font = 'bold 11px "Noto Sans KR", sans-serif'; const tw = g.measureText('회장님').width + 12;
+      g.font = 'bold 11px "Noto Sans KR", sans-serif'; const tw = g.measureText('사장님').width + 12;
       g.fillStyle = 'rgba(120,60,20,.9)'; g.beginPath(); g.roundRect(x + 16 - tw / 2, y - 26, tw, 17, 8); g.fill();
-      g.fillStyle = '#fff3d6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('회장님', x + 16, y - 17); break; }
+      g.fillStyle = '#fff3d6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('사장님', x + 16, y - 17); break; }
     case 'bookcase': R(0, -10, o.w * 16, 24, '#4a2c1a'); for (let r = 0; r < 3; r++) { R(1, -9 + r * 7, o.w * 16 - 2, 1, '#2e1a0f'); for (let i = 0; i < o.w * 5; i++) R(2 + i * 3, -8 + r * 7, 2, 6, ['#8a2f2f', '#2f4a6b', '#c9a25a', '#3d5a3a', '#6b4a8a'][(i + r * 2) % 5]); } break;
     case 'globe': R(6, 10, 4, 4, '#4a2c1a'); R(7, 8, 2, 2, '#c9a25a'); g.fillStyle = '#4f86b8'; g.beginPath(); g.arc(x + 16, y + 9, 8, 0, 7); g.fill(); g.fillStyle = '#7cb36a'; g.fillRect(x + 12, y + 5, 5, 4); g.fillRect(x + 17, y + 10, 4, 3); break;
     case 'grandclock': R(3, -12, 10, 26, '#4a2c1a'); R(5, -10, 6, 6, '#f3ead6'); R(7, -8, 1, 3, '#2a2420'); R(7, -2, 2, 10, '#c9a25a'); g.fillStyle = '#c9a25a'; g.beginPath(); g.arc(x + 16 + Math.sin(now / 500) * 3, y + 16, 3, 0, 7); g.fill(); break;
@@ -319,13 +319,13 @@ function paintStatic(g) {
   for (const x of FRONT_DOOR) { g.fillStyle = 'rgba(170,215,240,.7)'; g.fillRect(x * T, (H - 1) * T + 4, T, T - 8); g.fillStyle = C.glassFrame; g.fillRect(x * T, (H - 1) * T + 2, T, 3); }
   // 방 이름
   const label = (t, x, y) => { g.font = 'bold 12px "Noto Sans KR", sans-serif'; const tw = g.measureText(t).width + 14; g.fillStyle = 'rgba(40,36,52,.55)'; g.beginPath(); g.roundRect(x * T - tw / 2, y * T - 10, tw, 20, 10); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x * T, y * T); };
-  label('회장실', 3.5, 6.55); label('비서실장실', 10.5, 6.55); label('카페', 18.5, 6.55); label('대회의실', 28, 8.5); label('탕비실', 36.5, 8.5);
+  label('사장실', 3.5, 6.55); label('비서실장실', 10.5, 6.55); label('카페', 18.5, 6.55); label('대회의실', 28, 8.5); label('탕비실', 36.5, 8.5);
   label('자료실', 35.5, 16.5); label('회의실 1', 2.5, 21.6); label('회의실 2', 8.5, 21.75); label('회의실 3', 6, 26.7); label('휴게실', 34.5, 26.6); label('정원', 6, 15.6);
   label('비서실', 16.5, 15.6); label('업무팀', 22.5, 15.6); label('복지팀 · 개인팀', 28.5, 15.6); label('총무팀', 16.5, 24.6); label('개발팀', 22.5, 24.6);
 }
 
 // ================== 오피스 생성 ==================
-export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty }) {
+export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty, onBoss }) {
   host.innerHTML = '';
   const cv = document.createElement('canvas'); cv.className = 'office-canvas'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '비서실 사무실 지도');
   host.appendChild(cv);
@@ -508,7 +508,10 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const end = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
     if (drag && !drag.moved && e.type === 'pointerup') { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       const hit = [...actors].reverse().find((ac) => ac.hit && x >= ac.hit.x && x <= ac.hit.x + ac.hit.w && y >= ac.hit.y && y <= ac.hit.y + ac.hit.h);
-      if (hit) onClick(hit.a.id); else onEmpty?.(); }   // 직원이 아닌 곳을 탭하면 대화창 닫기
+      // 사장실 의자(나)를 탭하면 내 정보
+      const wx = (x - cw / 2) / zoom + camX, wy = (y - ch / 2) / zoom + camY;
+      const boss = !hit && wx >= 3 * T - 6 && wx <= 4 * T + 6 && wy >= 2 * T - 30 && wy <= 3 * T + 8;
+      if (hit) onClick(hit.a.id); else if (boss && onBoss) onBoss(); else onEmpty?.(); }   // 직원이 아닌 곳을 탭하면 대화창 닫기
     if (!pts.size) drag = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.45, Math.min(2, zoom * (e.deltaY > 0 ? 0.9 : 1.1))); clampCam(); }, { passive: false });
