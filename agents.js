@@ -2,6 +2,7 @@
 import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
 import { spritePortrait } from './office.js';
+import { exerciseOf, autoLine } from './health.js';
 import { pendingList, pendingHTML, bindPending } from './expense.js';
 import { DEV_AGENTS, DEV_PERSONA, isDev, devStatus, devBadge, devMood, devFacts, devBrief, devPanel } from './dev.js';
 
@@ -226,8 +227,8 @@ const FACTS = {
     return [l.length ? `살 것이 ${l.length}개 있어요: ${cut(l.slice(0, 3).map((x) => x.text).join(', '), 22)}.` : '장보기 목록이 비었어요. 필요한 거 생기면 말씀하세요.'];
   },
   fitness: () => {
-    const h = state.data.health.log, t = h[ymd()]?.exercise || 0, wk = weekSum('exercise');
-    return [t ? `오늘 ${t}분 운동하셨어요! 멋져요!` : '오늘은 아직 운동 기록이 없어요.', `이번 주 합계 ${wk}분, 목표 150분까지 ${Math.max(0, 150 - wk)}분 남았어요.`];
+    const t = exerciseOf(ymd()), wk = weekSum('exercise'), a = state.healthAuto?.[ymd()];
+    return [t ? `오늘 ${t}분 운동하셨어요! 멋져요!` : '오늘은 아직 운동 기록이 없어요.', ...(a ? [`오늘 ${a.steps.toLocaleString('ko-KR')}보 걸으셨어요.`] : []), `이번 주 합계 ${wk}분, 목표 150분까지 ${Math.max(0, 150 - wk)}분 남았어요.`];
   },
   study: () => {
     const d = state.data.health.log[ymd()] || {}, r = d.study || 0, g = d.growth || 0;
@@ -252,8 +253,9 @@ function weekHours() {
   for (const [d, v] of Object.entries(state.data.commute.log)) if (new Date(d + 'T00:00') >= mon && v.in) mins += ((v.out ? new Date(v.out) : (d === ymd() ? now : new Date(v.in))) - new Date(v.in)) / 60000;
   return mins / 60;
 }
+const dayVal = (d, k) => (k === 'exercise' ? exerciseOf(d) : state.data.health.log[d]?.[k] || 0);
 function weekSum(k) {
-  let t = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); t += state.data.health.log[ymd(d)]?.[k] || 0; } return t;
+  let t = 0; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); t += dayVal(ymd(d), k); } return t;
 }
 // 앞으로 n일 안의 생일·기념일 [{name, label, days}]
 export function upcomingDates(n) {
@@ -393,7 +395,7 @@ export function moodOf(id) {
     case 'bills': { const g = fixedGap(); return g === 0 ? 'urgent' : g <= 3 ? 'busy' : 'idle'; }
     case 'shopping': return BADGE.shopping() ? 'busy' : 'idle';
     case 'routine': return BADGE.routine() ? 'busy' : 'idle';
-    case 'fitness': return !state.data.health.log[ymd()]?.exercise && h >= 17 ? 'busy' : 'idle';
+    case 'fitness': return !exerciseOf(ymd()) && h >= 17 ? 'busy' : 'idle';
     case 'study': { const d = state.data.health.log[ymd()] || {}; return !d.study && !d.growth && h >= 19 ? 'busy' : 'idle'; }
     case 'notes': return 'idle';
     case 'contacts': { const u = upcomingDates(7)[0]; return u && u.days === 0 ? 'urgent' : u ? 'busy' : 'idle'; }
@@ -532,7 +534,11 @@ export const RENDER = {
   },
 
   // ---- 운동 코치 / 학습 코치: 시간 기록 + 7일 막대 ----
-  fitness(el) { logPanel(el, 'exercise', '운동', '🏃', 'fitness'); },
+  fitness(el) {
+    logPanel(el, 'exercise', '운동', '🏃', 'fitness');
+    const l = autoLine();
+    $('.say', el).insertAdjacentHTML('afterend', l ? `<div class="s">${esc(l)}</div>` : `<div class="s muted">폰에 '비서실 헬스' 앱을 설치하면 삼성헬스 운동·걸음 수가 자동으로 들어와요. (토큰은 지원 → 폰 지출 알림 연결에서 만든 것과 같아요)</div>`);
+  },
   study(el) {
     el.innerHTML = `<div class="say">${esc(FACTS.study().join(' '))}</div><h4>📖 독서</h4><div data-log="study"></div><h4>🌱 자기계발</h4><div class="s muted">강의·자격증·외국어·글쓰기처럼 나를 키우는 시간</div><div data-log="growth"></div>`;
     logPanel($('[data-log=study]', el), 'study', '독서', '📖', 'study', true);
@@ -778,15 +784,15 @@ for (const a of AGENTS.filter((x) => x.lead)) {
   };
 }
 function logPanel(el, key, label, icon, agentId, noSay = false) {
-  const h = state.data.health.log, t = h[ymd()]?.[key] || 0;
+  const h = state.data.health.log, t = dayVal(ymd(), key);
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return ymd(d); });
-  const max = Math.max(60, ...days.map((d) => h[d]?.[key] || 0));
+  const max = Math.max(60, ...days.map((d) => dayVal(d, key)));
   el.innerHTML = `
     ${noSay ? '' : `<div class="say">${esc(FACTS[agentId]().join(' '))}</div>`}
-    <div class="stats"><div class="stat"><b>${t}</b><span>오늘(분)</span></div><div class="stat"><b>${weekSum(key)}</b><span>이번 주(분)</span></div><div class="stat"><b>${days.filter((d) => h[d]?.[key]).length}/7</b><span>한 날</span></div></div>
+    <div class="stats"><div class="stat"><b>${t}</b><span>오늘(분)</span></div><div class="stat"><b>${weekSum(key)}</b><span>이번 주(분)</span></div><div class="stat"><b>${days.filter((d) => dayVal(d, key)).length}/7</b><span>한 날</span></div></div>
     <div class="inline">${icon} <button class="btn btn-small" data-add="10">+10분</button><button class="btn btn-small" data-add="30">+30분</button><button class="btn btn-small" data-add="60">+60분</button>
       <button class="btn btn-small btn-ghost" data-act="reset">오늘 초기화</button></div>
-    <div class="bars">${days.map((d) => `<div class="bar" title="${d}"><div class="stack"><i class="${key === 'exercise' ? 'ex' : 'st'}" style="height:${(h[d]?.[key] || 0) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`).join('')}</div>
+    <div class="bars">${days.map((d) => `<div class="bar" title="${d}"><div class="stack"><i class="${key === 'exercise' ? 'ex' : 'st'}" style="height:${dayVal(d, key) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`).join('')}</div>
     <div class="s muted">최근 7일 ${label} 시간</div>`;
   $$('[data-add]', el).forEach((b) => b.onclick = () => {
     h[ymd()] = { exercise: 0, study: 0, growth: 0, ...h[ymd()] }; h[ymd()][key] += +b.dataset.add; changed();
