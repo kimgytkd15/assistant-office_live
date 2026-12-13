@@ -503,7 +503,15 @@ if (!cloud.enabled) $('#setup-hint').open = true;
 resumeSession().catch((e) => { $('#login-msg').textContent = `로그인 확인 실패: ${e.message}`; });
 
 // PWA: 서비스 워커 등록 + 설치 버튼
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 새 버전 자동 적용: 앱을 다시 볼 때·30분마다 업데이트 확인, 새 서비스워커가 넘겨받으면 새로고침
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60000);
+  }).catch(() => {});
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); hadController = true; });
+}
 let installEvt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $$('.btn-install').forEach((b) => (b.hidden = false)); });
 $$('.btn-install').forEach((b) => b.onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $$('.btn-install').forEach((x) => (x.hidden = true)); });
