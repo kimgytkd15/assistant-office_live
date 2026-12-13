@@ -3,7 +3,7 @@ import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
-import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine } from './agents.js';
+import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait } from './office.js';
@@ -446,7 +446,7 @@ function startApp() {
   const autoBrief = () => { const d = new Date(); if (DEFAULT_SETTINGS && (state.data.settings.workdays || [1, 2, 3, 4, 5]).includes(d.getDay()) && d.getHours() >= 6 && d.getHours() < 12 && state.data.briefedOn !== ymd()) startBriefing(); };
   if (state.mode !== 'google') setTimeout(autoBrief, 1800);
   if (state.mode === 'google') {
-    Promise.all([ctx.loadMail(), ctx.loadCalendar(), loadDev().catch(() => {}), loadPending().catch(() => {}), loadHealth().catch(() => {})]).then(() => { refresh(); rerenderPanel(); setTimeout(autoBrief, 800); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
+    Promise.all([ctx.loadMail(), ctx.loadCalendar(), loadDev().catch(() => {}), loadPending().catch(() => {}), loadHealth().catch(() => {})]).then(() => { refresh(); rerenderPanel(); setTimeout(autoBrief, 800); autoWeather(); if (state.mails.length) say('mail', `안 읽은 메일 ${state.mails.length}통 있어요!`); });
     setInterval(() => Promise.all([ctx.loadMail(), ctx.loadCalendar(), loadDev().catch(() => {}), loadPending().catch(() => {}), loadHealth().catch(() => {})]).then(() => { refresh(); rerenderPanel(); }), 5 * 60000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadPending().then(() => { refresh(); rerenderPanel(); }).catch(() => {}); });
   }

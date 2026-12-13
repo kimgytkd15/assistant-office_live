@@ -473,7 +473,7 @@ export const RENDER = {
     const k = (o, d) => `https://map.kakao.com/?sName=${encodeURIComponent(o)}&eName=${encodeURIComponent(d)}`;
     el.innerHTML = `
       <h4>오늘 날씨</h4>
-      ${w ? `<div class="say">${esc(w.text)} <b>${w.temp}°</b> (최저 ${w.min}° / 최고 ${w.max}°) · 강수확률 ${w.rain}%${w.rain >= 50 ? '<br>☔ 우산 챙기세요!' : ''}</div>`
+      ${w ? `<div class="say">${esc(w.text)} <b>${w.temp}°</b> (최저 ${w.min}° / 최고 ${w.max}°) · 강수확률 ${w.rain}%${w.rain >= 50 ? '<br>☔ 우산 챙기세요!' : ''}</div><div class="s muted">${w.approx ? '마지막으로 확인한 위치 기준' : '현재 위치 기준'} · ${new Date(w.at).toTimeString().slice(0, 5)} <button class="btn btn-small" data-act="weather">↻ 새로고침</button></div>`
           : '<button class="btn btn-small" data-act="weather">📍 현재 위치 날씨 보기</button>'}
       <h4>출근 준비 체크 (매일 초기화)</h4>
       <ul class="row-list check">${c.prep.map((t, i) => `
@@ -803,22 +803,45 @@ function logPanel(el, key, label, icon, agentId, noSay = false) {
 
 // ---------- 날씨 (Open-Meteo, 키 불필요) ----------
 const WMO = { 0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '안개', 51: '이슬비', 53: '이슬비', 55: '이슬비', 61: '비', 63: '비', 65: '강한 비', 71: '눈', 73: '눈', 75: '많은 눈', 80: '소나기', 81: '소나기', 82: '강한 소나기', 95: '뇌우' };
-export function loadWeather() {
-  if (!navigator.geolocation) return toast('이 기기는 위치를 지원하지 않아요');
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    try {
-      const { latitude: la, longitude: lo } = pos.coords;
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
-      const d = await r.json();
-      state.weather = {
-        temp: Math.round(d.current.temperature_2m), text: WMO[d.current.weather_code] || '날씨',
-        min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), rain: d.daily.precipitation_probability_max[0] ?? 0,
-      };
-      ctx.rerenderPanel();
-      if (state.weather.rain >= 50) ctx.say('route', '오늘 비 소식 있어요 ☔');
-    } catch { toast('날씨를 불러오지 못했어요'); }
-  }, () => toast('위치 권한이 필요해요'), { timeout: 10000, maximumAge: 30 * 60000 });
+// 위치: 한 번 받은 좌표는 기기에 저장해 두고, 새 위치를 못 받으면(실내·첫 측위 지연) 그걸로 대신 씀
+const LOC_KEY = 'office.lastLoc';
+const lastLoc = () => { try { return JSON.parse(localStorage.getItem(LOC_KEY)); } catch { return null; } };
+let weatherBusy = false;
+async function fetchWeather(la, lo, approx) {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(2)}&longitude=${lo.toFixed(2)}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
+  if (!r.ok) throw new Error('weather ' + r.status);
+  const d = await r.json();
+  state.weather = {
+    temp: Math.round(d.current.temperature_2m), text: WMO[d.current.weather_code] || '날씨',
+    min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), rain: d.daily.precipitation_probability_max[0] ?? 0,
+    approx, at: Date.now(),
+  };
+  ctx.rerenderPanel();
+  if (state.weather.rain >= 50) ctx.say('route', '오늘 비 소식 있어요 ☔');
 }
+export function loadWeather(quiet = false) {
+  if (weatherBusy) return;
+  if (!navigator.geolocation) return toast('이 기기는 위치를 지원하지 않아요');
+  weatherBusy = true;
+  if (!quiet) toast('현재 위치 확인 중…');
+  const fallback = async (msg) => {
+    const c = lastLoc();
+    try {
+      if (c) { await fetchWeather(c.la, c.lo, true); if (!quiet) toast('위치를 못 받아서 마지막 위치 기준으로 보여드려요'); }
+      else if (!quiet) toast(msg);
+    } catch { if (!quiet) toast('날씨를 불러오지 못했어요'); }
+    weatherBusy = false;
+  };
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude: la, longitude: lo } = pos.coords;
+    localStorage.setItem(LOC_KEY, JSON.stringify({ la, lo, at: Date.now() }));
+    try { await fetchWeather(la, lo, false); } catch { if (!quiet) toast('날씨를 불러오지 못했어요'); }
+    weatherBusy = false;
+  }, (e) => fallback(e.code === 1 ? '위치 권한이 필요해요 (브라우저 설정에서 허용해 주세요)' : '위치를 찾지 못했어요. 잠시 뒤 다시 눌러 주세요'),
+  { timeout: 25000, maximumAge: 60 * 60000, enableHighAccuracy: false });
+}
+// 예전에 위치를 받은 적이 있으면 앱을 열 때 조용히 날씨를 미리 불러옴
+export function autoWeather() { if (lastLoc() && !state.weather) loadWeather(true); }
 
 // ---------- 체크리스트 정렬 ----------
 const PRIO = { high: 0, normal: 1, low: 2 };
