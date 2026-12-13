@@ -158,7 +158,7 @@ a { color: var(--accent); }
 
 /* ---------- 명단 ---------- */
 .roster { display: flex; gap: 6px; flex-wrap: wrap; }
-.roster .dept-col, .roster .dept-list { display: contents; }   /* PC: 예전처럼 한 줄로 흘러감 */
+.roster .dept-col, .roster .dept-list { display: contents; }
 .roster button { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .roster button:hover { border-color: var(--accent); }
 .roster .st { color: var(--muted); font-size: 12px; }
@@ -377,3 +377,18 @@ body[data-view=settings] .view-list { display: none; }
 .ph-hearts { margin: 2px 0; }
 .hearts-c { display: inline-block; font-size: 11px; font-weight: 700; color: #ff5a7a; background: rgba(255,90,122,.12); border-radius: 999px; padding: 0 6px; vertical-align: 1px; }
 .hearts-c.t0 { color: #8a8494; background: rgba(138,132,148,.14); }
+
+/* PC: 사무실을 크게, 명단은 팀별 세로 칸 (모바일과 같은 방식) */
+@media (min-width: 761px) {
+  .office { min-height: 520px; }
+  .roster { flex: none; height: clamp(170px, 27vh, 250px); display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; }
+  .roster .dept-col { display: flex; flex-direction: column; flex: 1 0 148px; min-width: 0; min-height: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; }
+  .roster .dept { margin: 0 4px 6px; }
+  .roster .dept-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  .roster button { border-radius: 9px; padding: 4px 6px; gap: 7px; text-align: left; min-width: 0; flex-shrink: 0; }
+  .roster button b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roster button > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+  .roster .st { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roster .mini { width: 28px; height: 28px; flex: none; }
+}
