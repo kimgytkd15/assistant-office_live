@@ -382,7 +382,8 @@ export function moodOf(id) {
   if (isDev(id)) return devMood(id);
   const h = new Date().getHours();
   switch (id) {
-    case 'chief': return 'busy';
+    // 비서실장: 급한 담당이 있으면 노랑(1~2곳)·빨강(3곳 이상), 없으면 초록
+    case 'chief': { const u = BADGE.chief(); return u >= 3 ? 'urgent' : u ? 'busy' : 'idle'; }
     case 'mail': return state.mails.length >= 10 ? 'urgent' : state.mails.length ? 'busy' : 'idle';
     case 'calendar': { const n = upcoming()[0]; return n && minsTo(n.start) <= 15 ? 'urgent' : n ? 'busy' : 'idle'; }
     case 'alerts': { const n = nextAlarm(); return n && minsTo(n.at) <= 10 ? 'urgent' : n && minsTo(n.at) <= 60 ? 'busy' : 'idle'; }
