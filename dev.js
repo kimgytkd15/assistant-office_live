@@ -56,6 +56,16 @@ const byMe = (id, kind) => feed().filter((x) => x.kind === kind && (id === 'devl
 const latestIdea = (id) => feed().find((x) => x.kind === 'idea' && x.by_agent === id);
 const isToday = (x) => x && x.created_at && ymd(new Date(x.created_at)) === ymd();
 const pending = (id) => byMe(id, 'proposal').filter((x) => x.status === 'new');
+// 의존성 점검 보고(kind 'deps'): 같은 프로젝트·패키지는 최신 것만, 우선순위(1 긴급·보안 ~ 4 낮음) 순
+const PRI = { 1: ['🔴', '긴급'], 2: ['🟠', '높음'], 3: ['🟡', '보통'], 4: ['⚪', '낮음'] };
+function depsOf(id) {
+  const seen = new Set();
+  return feed().filter((x) => x.kind === 'deps' && (id === 'devlead' || x.by_agent === id))
+    .filter((x) => { const k = (x.project || '') + '|' + (x.title || '').split(' ')[0]; return !seen.has(k) && seen.add(k); })
+    .sort((a, b) => (a.priority || 3) - (b.priority || 3) || new Date(b.created_at) - new Date(a.created_at));
+}
+const depsOpen = (id) => depsOf(id).filter((x) => x.status === 'new');
+const depsHot = (id) => depsOpen(id).filter((x) => (x.priority || 3) <= 2);
 
 export async function loadDev() {
   if (state.mode === 'demo') { state.devFeed = demoFeed(); state.devLoaded = true; return; }
@@ -77,23 +87,32 @@ async function setStatus(row, status) {
 export function devStatus(id) {
   if (id === 'devlead') { const n = pending('devlead').length; return n ? `승인 대기 수정 ${n}건` : state.devFeed?.length ? '프로젝트 순조로움' : 'PC 작업 연결 전'; }
   if (id === 'devtrend') { const n = feed().filter((x) => x.kind === 'tech').length; if (n) return `기술 소식 ${n}건`; }
+  { const h = depsHot(id).length; if (h) return `업데이트 필요 ${h}건${depsOpen(id).some((x) => x.priority === 1) ? ' (긴급)' : ''}`; }
   const i = latestIdea(id); return i ? `아이디어: ${i.title}` : '오늘 아이디어 준비 중';
 }
-export const devBadge = (id) => pending(id).length;
-export const devMood = (id) => (pending(id).length ? 'busy' : 'idle');
+export const devBadge = (id) => pending(id).length + depsHot(id).length;
+export const devMood = (id) => (depsOpen(id).some((x) => x.priority === 1) ? 'urgent' : pending(id).length || depsHot(id).length ? 'busy' : 'idle');
 export function devFacts(id) {
   const i = latestIdea(id), out = [];
   if (i) out.push(`${isToday(i) ? '오늘' : '최근'} 공부해 볼 아이디어는 '${i.title}'예요.`);
   else out.push(state.devFeed?.length ? '오늘 아이디어는 아직 고민 중이에요.' : 'PC 작업이 연결되면 매일 아이디어를 가져올게요.');
   const p = pending(id).length;
   if (p) out.push(`승인 기다리는 코드 수정 제안이 ${p}건 있어요.`);
+  const d = depsOpen(id), d1 = d.filter((x) => x.priority === 1);
+  if (d.length) out.push(`의존성 점검 결과 확인할 게 ${d.length}건이에요${d1.length ? ` — 그중 긴급 ${d1.length}건: ${d1[0].title}` : `. 제일 먼저 볼 건 '${d[0].title}'예요`}.`);
   if (id === 'devtrend') { const t = feed().filter((x) => x.kind === 'tech'); if (t.length) out.push(`새 기술·더 볼 것·부족한 것 합쳐 ${t.length}건 정리했어요.`); }
   return out;
 }
-export const devBrief = (id) => { const i = latestIdea(id); return i && isToday(i) ? `오늘 공부 아이디어: '${i.title}'${i.project ? ` (${i.project})` : ''}` : ''; };
+export const devBrief = (id) => {
+  const i = latestIdea(id), h = depsHot(id).filter((x) => id === 'devlead' ? false : true);
+  const idea = i && isToday(i) ? `오늘 공부 아이디어: '${i.title}'${i.project ? ` (${i.project})` : ''}` : '';
+  const dep = h.length ? `업데이트 필요 ${h.length}건 — 1순위 '${h[0].title}'` : '';
+  return [idea, dep].filter(Boolean).join(' · ');
+};
 
 // ---------- 패널 ----------
 const TECH = { new: '🆕 새로 나온 기술', deepen: '📈 내 스택에서 더 볼 것', gap: '🧩 부족한 부분' };
+const DST = { new: '확인 전', approved: '업데이트 맡김 · PC 반영 대기', rejected: '괜찮음(넘김)', done: '업데이트 완료', failed: '업데이트 실패' };
 const ST = { new: '승인 대기', approved: '승인됨 · 반영 대기', rejected: '보류', done: '반영 완료', failed: '반영 실패' };
 const card = (x, extra = '') => `<li><div class="main"><div class="t">${esc(x.title)}${x.project ? ` <small class="muted">· ${esc(x.project)}</small>` : ''}</div>${x.body ? `<div class="s">${esc(x.body)}</div>` : ''}${x.link ? `<div class="s"><a href="${esc(x.link)}" target="_blank" rel="noopener">자료 보기 ↗</a></div>` : ''}${extra}</div></li>`;
 const nameOf = (id) => DEV_AGENTS.find((a) => a.id === id)?.name || '';
@@ -111,6 +130,10 @@ export function devPanel(el, id) {
     ${off ? `<div class="s muted">${state.devError ? '개발팀 자료를 불러오지 못했어요: ' + esc(state.devError) : 'PC에서 개발팀 작업이 아직 실행되지 않았어요. 실행되면 프로젝트 점검·아이디어·수정 제안이 여기에 올라와요.'}</div>` : ''}
     <h4>💡 공부해 볼 아이디어${lead ? ' (팀원별 최신)' : ''}</h4>
     <ul class="row-list">${ideas.map((x) => card(x, lead ? `<div class="s muted">${esc(nameOf(x.by_agent))}</div>` : '')).join('') || '<li class="muted">아직 없어요</li>'}</ul>
+    <h4>📦 의존성 점검 (우선순위순)</h4>
+    <ul class="row-list">${depsOf(id).slice(0, lead ? 20 : 12).map((x) => { const [ic, pl] = PRI[x.priority || 3];
+      return card({ ...x, title: `${ic} ${x.title}` }, `<div class="s"><b>${pl}</b> · ${DST[x.status] || x.status}${lead ? ` · ${esc(nameOf(x.by_agent))}` : ''}${x.result ? ` · ${esc(x.result)}` : ''}</div>` +
+        (x.status === 'new' ? `<div class="inline"><button class="btn btn-primary" data-ok="${x.id}">업데이트 맡기기</button><button class="btn" data-no="${x.id}">괜찮아요</button></div>` : '')); }).join('') || '<li class="muted">아직 점검 결과가 없어요</li>'}</ul>
     <h4>🛠️ 코드 수정 제안</h4>
     <ul class="row-list">${props.map((x) => card(x, `<div class="s"><b>${ST[x.status] || x.status}</b>${lead ? ` · ${esc(nameOf(x.by_agent))}` : ''}${x.result ? ` · ${esc(x.result)}` : ''}</div>` +
       (x.status === 'new' ? `<div class="inline"><button class="btn btn-primary" data-ok="${x.id}">승인</button><button class="btn" data-no="${x.id}">보류</button></div>` : x.status === 'rejected' ? `<div class="inline"><button class="btn" data-ok="${x.id}">다시 승인</button></div>` : ''))).join('') || '<li class="muted">제안 없음</li>'}</ul>
@@ -139,6 +162,11 @@ function demoFeed() {
     r('tech', 'devtrend', 'React 19.2 새 기능', '오프스크린 렌더링(Activity)으로 탭 전환 빠르게', 'new'),
     r('tech', 'devtrend', 'TypeScript 엄격 모드 단계적 적용', '지금 프로젝트 대부분이 strict 꺼짐', 'deepen'),
     r('tech', 'devtrend', '테스트 코드가 거의 없음', 'Vitest로 핵심 함수부터 테스트 5개', 'gap'),
+    { ...r('deps', 'devback', 'express 4.19 → 4.21', '보안 패치(경로 처리 취약점) 포함. 4.x 안에서 올리는 거라 코드 수정 거의 없음. npm test로 확인.', '대시보드 데모', 'new', 'https://github.com/expressjs/express/releases'), priority: 1 },
+    { ...r('deps', 'devfront', 'vite 5.4 → 7.1', '빌드 속도 개선. 메이저 2단계라 설정 파일 일부(Node 20 이상 필요) 바꿔야 해요. 급하진 않음.', '할 일 앱', 'new', 'https://vite.dev/blog/'), priority: 3 },
+    { ...r('deps', 'devfront', 'react 18.3 → 19.2', '새 훅·서버 컴포넌트. forwardRef 등 일부 문법 변경 필요. 공부 겸 브랜치에서 해 보길 추천.', '포트폴리오 사이트', 'new', 'https://react.dev/blog'), priority: 2 },
+    { ...r('deps', 'devai', 'ollama 파이썬 0.3 → 0.5', '스트리밍 응답 형식이 바뀜. 지금 코드의 chat() 호출 2곳 확인 필요.', '로컬 AI 서버', 'new', 'https://github.com/ollama/ollama-python/releases'), priority: 2 },
+    { ...r('deps', 'dev3d', 'three 0.160 → 0.180', 'WebGPU 렌더러 안정화. 쓰는 기능엔 큰 변화 없어 여유 있을 때.', '3D 뷰어', 'new', 'https://github.com/mrdoob/three.js/releases'), priority: 4 },
     r('project', 'dev3d', '3D 뷰어', '최근 커밋 12일 전 · 빌드 정상', '3D 뷰어'),
     r('project', 'devai', '로컬 AI 서버', '의존성 업데이트 2개 있음', '로컬 AI 서버'),
   ];
