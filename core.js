@@ -40,6 +40,15 @@ export const ctx = {
   loadMail: async () => {}, loadCalendar: async () => {},
 };
 
+// 피부관리 기본 루틴 (사용자가 소라 창에서 고쳐 씀)
+export function defaultSkin() {
+  return {
+    am: ['미온수 세안', '토너', '수분 세럼', '수분크림', '선크림'], amTime: '07:30',
+    pm: ['1차 클렌징(오일)', '2차 클렌징(폼)', '토너', '세럼·앰플', '아이크림', '수분크림'], pmTime: '22:30',
+    weekly: [{ name: '각질 케어', days: [2, 5] }, { name: '시트 마스크', days: [3, 0] }, { name: '클레이 팩', days: [6] }],
+    remind: true, done: { date: '', ids: [] },
+  };
+}
 export function defaultData() {
   return {
     items: [], notes: [],
@@ -55,6 +64,7 @@ export function defaultData() {
     contacts: [],              // { id, name, relation, birthday:'MM-DD', anniversary:'MM-DD', memo }
     minutes: {},               // { eventId: { title, date, text } } 회의록
     briefedOn: '',             // 아침 브리핑을 본 날짜
+    skin: defaultSkin(),       // 피부관리 루틴 (소라)
   };
 }
 

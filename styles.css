@@ -417,3 +417,10 @@ body[data-view=settings] .view-list { display: none; }
 .wslot img { width: 100%; height: 100%; object-fit: cover; }
 .wslot.today label { border: 2px solid var(--accent); }
 .wslot .wdel { position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; border: 0; background: #e5534b; color: #fff; font-size: 9px; line-height: 16px; padding: 0; cursor: pointer; }
+
+/* 피부관리 루틴 편집 */
+.sk-edit { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0 8px; }
+.sk-edit .chip button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 0 0 2px; font-size: 11px; }
+.sk-edit .field, #skw-in { width: 130px; padding: 5px 8px; }
+.sk-week { display: flex; align-items: center; gap: 3px; margin: 3px 0; font-size: 13px; }
+.sk-week .chip { padding: 2px 6px; font-size: 11px; }

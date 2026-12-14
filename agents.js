@@ -1,5 +1,5 @@
 // 비서 정의 + 각 비서 정보 패널
-import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast } from './core.js';
+import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast, defaultSkin } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
 import { spritePortrait } from './office.js';
 import { exerciseOf, autoLine } from './health.js';
@@ -12,6 +12,17 @@ const openItems = () => state.data.items.filter((i) => !i.done);
 export const isOverdue = (i) => !i.done && i.due && i.due < ymd();
 const demoNote = () => (state.mode === 'demo' ? '<span class="pill">데모</span> ' : '');
 const changed = () => { save(); ctx.rerenderPanel(); ctx.refresh(); };
+// ---------- 피부관리 (소라) ----------
+const DOW_K = ['일', '월', '화', '수', '목', '금', '토'];
+const skin = () => { const s = (state.data.skin ||= defaultSkin()); if (s.done?.date !== ymd()) s.done = { date: ymd(), ids: [] }; return s; };
+function skinToday() {
+  const s = skin(), wd = new Date().getDay(), special = (s.weekly || []).filter((w) => w.days.includes(wd)).map((w) => w.name);
+  const pmIdx = new Date().getHours() >= 15;
+  const all = [...s.am.map((x) => 'am:' + x), ...s.pm.map((x) => 'pm:' + x), ...special.map((x) => 'sp:' + x)];
+  const left = all.filter((k) => !s.done.ids.includes(k));
+  const nextK = left.find((k) => (pmIdx ? !k.startsWith('am:') : k.startsWith('am:'))) || left[0];
+  return { total: all.length, left: left.length, special, next: nextK ? nextK.slice(3) : '' };
+}
 
 // 직원 23명 (부서별). lead=팀장(본인 일 + 팀원 관리). color=UI 포인트색, body=예비 그림색, look=도트 사람 외형(머리 모양·색, 옷 색)
 export const DEPTS = [
@@ -191,7 +202,8 @@ const FACTS = {
   },
   routine: () => {
     const r = state.data.routines, left = r.list.filter((x) => !r.checked.includes(x)), h = state.data.health.log[ymd()] || {};
-    return [left.length ? `오늘 루틴 ${r.checked.length}/${r.list.length}! '${cut(left[0], 12)}' 남았어요.` : '오늘 루틴 전부 완료! 최고예요!'];
+    const sk = skinToday(), skl = sk.total && sk.left ? `피부관리 ${sk.total - sk.left}/${sk.total}${sk.special.length ? ` · 오늘 스페셜: ${sk.special.join(', ')}` : ''}${sk.next ? ` · 다음은 '${sk.next}'` : ''}` : '';
+    return [left.length ? `오늘 루틴 ${r.checked.length}/${r.list.length}! '${cut(left[0], 12)}' 남았어요.` : '오늘 루틴 전부 완료! 최고예요!', skl].filter(Boolean);
   },
   chief: () => {
     const o = openItems(), od = o.filter(isOverdue).length, up = upcoming().length;
@@ -421,6 +433,44 @@ export function placeOf(id) {
 
 // ---------- 패널 렌더러 ----------
 const teamRow = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} ${heartsHTML(a.id, true)} · ${esc(a.short)}${a.lead ? ' <small class="lead-tag">팀장</small>' : ''}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
+function skinHTML() {
+  const s = skin(), wd = new Date().getDay(), sp = (s.weekly || []).filter((w) => w.days.includes(wd));
+  const st = skinToday();
+  const list = (k, items) => `<ul class="row-list check">${items.map((x) => { const id = k + ':' + x, on = s.done.ids.includes(id);
+    return `<li class="${on ? 'on' : ''}" data-sk="${esc(id)}"><span>${on ? '✅' : '⬜'}</span><div class="main"><div class="t">${esc(x)}</div></div></li>`; }).join('') || '<li class="empty">단계를 추가해 보세요</li>'}</ul>`;
+  const edit = (k) => `<div class="sk-edit">${s[k].map((x, i) => `<span class="chip">${esc(x)} <button data-skdel="${k}:${i}" aria-label="${esc(x)} 빼기">✕</button></span>`).join('')}
+    <span class="inline"><input class="field" data-skin-in="${k}" placeholder="단계 추가" /><button class="btn btn-small" data-skadd="${k}">추가</button></span></div>`;
+  return `
+      <h4>🧴 피부관리 <small class="muted">${st.total - st.left}/${st.total}</small></h4>
+      <div class="s"><b>🌤️ 아침</b> ${esc(s.amTime || '')}</div>${list('am', s.am)}
+      <div class="s"><b>🌙 저녁</b> ${esc(s.pmTime || '')}</div>${list('pm', s.pm)}
+      ${sp.length ? `<div class="s"><b>✨ 오늘의 스페셜 케어 (${DOW_K[wd]})</b></div>${list('sp', sp.map((w) => w.name))}` : ''}
+      <details class="cm-edit"><summary>✏️ 피부관리 루틴 고치기</summary>
+        <div class="s"><b>아침 단계</b></div>${edit('am')}
+        <div class="s"><b>저녁 단계</b></div>${edit('pm')}
+        <div class="s"><b>요일별 스페셜 케어</b></div>
+        ${(s.weekly || []).map((w, i) => `<div class="sk-week"><span class="grow">${esc(w.name)}</span>${DOW_K.map((d, j) => `<button class="chip ${w.days.includes(j) ? 'on' : ''}" data-skday="${i}:${j}">${d}</button>`).join('')}<button class="btn btn-small btn-ghost" data-skwdel="${i}" aria-label="${esc(w.name)} 빼기">✕</button></div>`).join('')}
+        <span class="inline"><input class="field" id="skw-in" placeholder="스페셜 케어 추가 (예: 수면팩)" /><button class="btn btn-small" data-act="skwadd">추가</button></span>
+        <div class="cm-grid"><label>아침 알림<input type="time" class="field" id="sk-am" value="${esc(s.amTime || '')}" /></label><label>저녁 알림<input type="time" class="field" id="sk-pm" value="${esc(s.pmTime || '')}" /></label>
+          <label>알림<select class="field" id="sk-rem"><option value="1"${s.remind !== false ? ' selected' : ''}>켜기</option><option value="0"${s.remind === false ? ' selected' : ''}>끄기</option></select></label></div>
+        <div class="s muted">알림은 ⚙️ 설정에서 폰 푸시를 켜 두면 앱을 닫아도 와요.</div>
+      </details>`;
+}
+function bindSkin(el) {
+  const s = skin();
+  $$('[data-sk]', el).forEach((li) => li.onclick = () => {
+    const id = li.dataset.sk; s.done.ids = s.done.ids.includes(id) ? s.done.ids.filter((x) => x !== id) : [...s.done.ids, id]; changed();
+    const st = skinToday(); if (!st.left) ctx.say('routine', '오늘 피부관리 끝! 피부가 고마워할 거예요 ✨');
+  });
+  $$('[data-skdel]', el).forEach((b) => b.onclick = () => { const [k, i] = b.dataset.skdel.split(':'); s[k].splice(+i, 1); changed(); });
+  $$('[data-skadd]', el).forEach((b) => b.onclick = () => { const k = b.dataset.skadd, v = $(`[data-skin-in=${k}]`, el).value.trim(); if (v && !s[k].includes(v)) { s[k].push(v); changed(); } });
+  $$('[data-skday]', el).forEach((b) => b.onclick = () => { const [i, j] = b.dataset.skday.split(':').map(Number), w = s.weekly[i]; w.days = w.days.includes(j) ? w.days.filter((x) => x !== j) : [...w.days, j]; changed(); });
+  $$('[data-skwdel]', el).forEach((b) => b.onclick = () => { s.weekly.splice(+b.dataset.skwdel, 1); changed(); });
+  $('[data-act=skwadd]', el).onclick = () => { const v = $('#skw-in', el).value.trim(); if (v) { (s.weekly ||= []).push({ name: v, days: [new Date().getDay()] }); changed(); } };
+  $('#sk-am', el).onchange = (e) => { s.amTime = e.target.value; changed(); };
+  $('#sk-pm', el).onchange = (e) => { s.pmTime = e.target.value; changed(); };
+  $('#sk-rem', el).onchange = (e) => { s.remind = e.target.value === '1'; changed(); };
+}
 let commuteEditDay = '';   // 출퇴근 수정 칸을 연 채로 다시 그리기 위한 날짜
 export const RENDER = {
   // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
@@ -781,7 +831,9 @@ export const RENDER = {
         <li class="${r.checked.includes(x) ? 'on' : ''}" data-r="${i}"><span>${r.checked.includes(x) ? '✅' : '⬜'}</span>
         <div class="main"><div class="t">${esc(x)}</div></div><button class="btn btn-small btn-ghost" data-rdel="${i}">✕</button></li>`).join('') || '<li class="empty">루틴을 추가해 보세요</li>'}</ul>
       <div class="inline"><input class="field grow" id="rt-in" placeholder="새 루틴 (예: 영양제 먹기)" /><button class="btn btn-small" data-act="radd">추가</button></div>
+      ${skinHTML()}
 `;
+    bindSkin(el);
     $$('[data-r]', el).forEach((li) => li.onclick = (e) => {
       if (e.target.closest('[data-rdel]')) return;
       const x = r.list[+li.dataset.r];

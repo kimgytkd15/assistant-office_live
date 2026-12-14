@@ -87,5 +87,18 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
     }
   }
 
+  // 6) 피부관리 루틴 (아침·저녁, 그날의 스페셜 케어 포함)
+  const sk = data.skin;
+  if (sk && sk.remind !== false) {
+    const special = (sk.weekly || []).filter((w) => (w.days || []).includes(weekday)).map((w) => w.name);
+    for (const [k, label, emoji] of [['am', '아침', '🌤️'], ['pm', '저녁', '🌙']]) {
+      const steps = sk[k] || []; const t = sk[k + 'Time'];
+      if (!steps.length || !t) continue;
+      out.push({ id: `skin-${k}:${key}`, at: atTz(key, t, off), agent: 'routine',
+        title: `🧴 ${label} 피부관리 시간이에요 ${emoji}`,
+        body: steps.join(' → ') + (k === 'pm' && special.length ? ` · 오늘 스페셜: ${special.join(', ')}` : '') });
+    }
+  }
+
   return out.sort((a, b) => a.at - b.at);
 }

@@ -1,5 +1,5 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
-import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto, resizeCutout } from './core.js';
+import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto, resizeCutout, defaultSkin } from './core.js';
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
@@ -35,6 +35,7 @@ function toOffice() {
   setTimeout(() => { if (w && w.scrollTop > 0) w.scrollTop = 0; if (window.scrollY > 0) window.scrollTo(0, 0); }, 600); // 부드러운 스크롤이 안 되는 환경 대비
 }
 function refresh() {
+  if (!state.data.skin) { state.data.skin = defaultSkin(); save(); }
   applyDecay(AGENTS, (a) => profile(a).name);
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   office?.refresh();
