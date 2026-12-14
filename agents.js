@@ -89,6 +89,7 @@ export const AGENTS = [
   { id: 'mail', dept: 'exec', name: '하나', short: '메일', role: '메일 비서', emoji: '✉️', color: '#c8574d', body: '#f2958a', look: { hair: 'long', hc: '#3b2a22', shirt: '#f4f1ea' } },
   { id: 'calendar', dept: 'exec', name: '루나', short: '일정', role: '일정 비서', emoji: '📅', color: '#4a6fc4', body: '#8cb3f0', look: { hair: 'bun', hc: '#e9e2cf', shirt: '#2c3e6b' } },
   { id: 'alerts', dept: 'exec', name: '다은', short: '알림', role: '알림 담당', emoji: '🔔', color: '#d0763c', body: '#f3b98b', look: { hair: 'bob', hc: '#6b4a33', shirt: '#7fd6bf' } },
+  { id: 'assist', dept: 'exec', name: '이슬', short: '수행', role: '수행 비서 · 오늘 한눈에', emoji: '🌸', color: '#b5577a', body: '#f2a7c3', look: { hair: 'wavy', hc: '#3b2a22', shirt: '#f6e3ea' } },
   { id: 'tasks', dept: 'work', lead: true, name: '서연', short: '할 일', role: '업무팀장 · 할 일 담당', emoji: '✅', color: '#3a8a5c', body: '#86cf9a', look: { hair: 'long', hc: '#7a4b2a', shirt: '#8d9096' } },
   { id: 'project', dept: 'work', name: '유정', short: '프로젝트', role: '프로젝트 매니저', emoji: '📂', color: '#6a5acd', body: '#ae9bf0', look: { hair: 'wavy', hc: '#6b3f26', shirt: '#f3b9b4' } },
   { id: 'minutes', dept: 'work', name: '채원', short: '회의록', role: '회의록 담당', emoji: '🗒️', color: '#2f7f8f', body: '#7cc5cf', look: { hair: 'pony', hc: '#2b2320', shirt: '#cfe3e6' } },
@@ -116,6 +117,11 @@ const PERSONA = {
     intro: ['비서실장 {name}입니다. 오늘 하루도 잘 부탁드려요.', '{name}입니다. 팀 전체 상황은 제가 정리해 드릴게요.'],
     time: { morning: ['아침 브리핑 준비됐어요. 회의실에서 뵐까요?'], lunch: ['오전 업무는 순조로웠어요. 점심 맛있게 드세요.'], afternoon: ['오후에도 팀원들이 잘 움직이고 있어요.'], evening: ['오늘 하루 정리는 제가 할게요. 수고 많으셨어요.'], night: ['늦은 시간이에요. 내일 아침에 다시 브리핑할게요.'], weekend: ['주말이니 팀원들도 쉬엄쉬엄 하고 있어요.'] },
     chat: ['팀원 누구든 눌러서 바로 물어보셔도 돼요.', '급한 일은 빨간 표시로 먼저 보여 드려요.', '아침 브리핑은 제 방에서 언제든 다시 열 수 있어요.', '좋은 팀은 좋은 루틴에서 나와요.'],
+  },
+  assist: {
+    intro: ['수행 비서 {name}예요. 오늘 하루를 한눈에 챙겨 드릴게요.', '{name}입니다. 사장님 옆에서 하루를 같이 챙길게요.'],
+    time: { morning: ['오늘 하루 한눈에 정리해 뒀어요.', '좋은 아침이에요! 오늘 꼭 챙길 것부터 볼까요?'], lunch: ['오후에 챙길 것도 미리 봐 뒀어요.'], afternoon: ['남은 일정이랑 할 일, 제가 같이 볼게요.'], evening: ['오늘 마무리할 것만 남았어요.'], night: ['내일 아침에 다시 정리해 드릴게요. 푹 쉬세요.'] },
+    chat: ['바쁠 땐 저한테 먼저 오세요. 오늘 챙길 것만 골라 드려요.', '일정·할 일·알림을 한 화면에 모아 두는 게 제 일이에요.', '다른 담당한테 바로 가고 싶으면 제 화면에서 눌러 주세요.', '오늘 하루는 짧게, 중요한 것만!'],
   },
   alerts: {
     intro: ['알림 담당 {name}이에요.', '{name}예요. 울려야 할 때 꼭 울려 드릴게요.'],
@@ -265,6 +271,12 @@ const FACTS = {
     const urgent = AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').map((a) => profileName(a));
     return [`오늘 남은 일 ${o.length}건, 남은 일정 ${up}건, 안 읽은 메일 ${state.mails.length}통이에요.`,
       urgent.length ? `급한 건 ${cut(urgent.join('·'), 20)} 쪽이에요. 먼저 봐 주세요.` : (od ? `마감 지난 일이 ${od}건 있어요.` : '급한 건 없어요. 순조로워요!')];
+  },
+  assist: () => {
+    const ev = upcoming()[0], o = openItems(), od = o.filter(isOverdue).length, al = nextAlarm(), w = state.weather;
+    return [ev ? `다음은 ${hhmm(ev.start)}에 '${cut(ev.title, 16)}' 일정이 있어요.` : '오늘 남은 일정은 없어요.',
+      o.length ? `남은 할 일 ${o.length}건${od ? `, 그중 마감 지난 게 ${od}건` : ''}이에요.` : '할 일은 다 끝냈어요!',
+      ...(al ? [`다음 알림은 ${hhmm(al.at)}이에요.`] : []), ...(w ? [`지금 ${w.text} ${w.temp}°${w.rain >= 50 ? ', 우산 챙기세요' : ''}.`] : [])];
   },
   alerts: () => {
     const next = computeAlarms(state.data, state.events).filter((a) => a.at > Date.now());
@@ -418,6 +430,7 @@ const STATUS = {
   mail: () => (state.mails.length ? `안 읽은 메일 ${state.mails.length}통` : '메일함 정리 완료'),
   calendar: calendarStatus,
   alerts: () => { const n = nextAlarm(); return n ? `다음 알림 ${hhmm(n.at)}` : '오늘 남은 알림 없음'; },
+  assist: () => { const ev = upcoming()[0], o = openItems().length; return ev ? `다음 ${hhmm(ev.start)} ${cut(ev.title, 10)} · 할 일 ${o}` : `오늘 일정 끝 · 할 일 ${o}`; },
   tasks: taskStatus,
   project: projectStatus,
   minutes: () => { const n = state.events.filter((e) => !e.allDay && e.end > Date.now())[0]; return n ? `다음 회의 '${n.title}'` : `회의록 ${Object.keys(state.data.minutes || {}).length}건`; },
@@ -437,6 +450,7 @@ const BADGE = {
   mail: () => state.mails.length,
   calendar: () => upcoming().length,
   alerts: () => computeAlarms(state.data, state.events).filter((a) => a.at > Date.now() && a.at - Date.now() < 3600000).length,
+  assist: () => openItems().filter(isOverdue).length,
   tasks: () => openItems().length,
   project: () => state.data.projects.filter((p) => p.due && p.progress < 100 && daysLeft(p.due) <= 3).length,
   minutes: () => 0,
@@ -465,6 +479,7 @@ export function moodOf(id) {
     case 'mail': return state.mails.length >= 10 ? 'urgent' : state.mails.length ? 'busy' : 'idle';
     case 'calendar': { const n = upcoming()[0]; return n && minsTo(n.start) <= 15 ? 'urgent' : n ? 'busy' : 'idle'; }
     case 'alerts': { const n = nextAlarm(); return n && minsTo(n.at) <= 10 ? 'urgent' : n && minsTo(n.at) <= 60 ? 'busy' : 'idle'; }
+    case 'assist': { const n = upcoming()[0]; return BADGE.assist() ? 'urgent' : n && minsTo(n.start) <= 30 ? 'busy' : 'idle'; }
     case 'tasks': { const o = openItems(); return o.some(isOverdue) ? 'urgent' : o.length ? 'busy' : 'idle'; }
     case 'project': return BADGE.project() ? 'urgent' : state.data.projects.some((p) => p.progress < 100) ? 'busy' : 'idle';
     case 'minutes': { const n = state.events.find((e) => !e.allDay && e.end > Date.now()); return n && minsTo(n.start) <= 15 ? 'busy' : 'idle'; }
@@ -532,6 +547,24 @@ export const RENDER = {
       <div class="s muted">● 빨강: 급함 · 주황: 처리 중 · 초록: 여유</div>`;
     $('[data-act=brief]', el).onclick = () => ctx.startBriefing?.();
     $$('[data-go]', el).forEach((li) => li.onclick = () => ctx.openAgent?.(li.dataset.go));
+  },
+
+  // ---- 수행 비서: 오늘 한눈에 (일정·할 일·알림·날씨를 모아 보고, 담당에게 바로 가기) ----
+  assist(el) {
+    const now = Date.now(), ev = upcoming().slice(0, 4), al = computeAlarms(state.data, state.events).filter((a) => a.at > now).slice(0, 3);
+    const o = openItems().sort((a, b) => (isOverdue(b) - isOverdue(a)) || String(a.due || '9').localeCompare(String(b.due || '9'))).slice(0, 5), w = state.weather;
+    const go = (id, label) => `<button class="btn btn-small" data-go="${id}">${label} ${esc(profileName(agentById(id)))} ›</button>`;
+    el.innerHTML = `
+      <div class="say">${esc(FACTS.assist().join(' '))}</div>
+      <h4>📅 남은 일정</h4>
+      <ul class="row-list">${ev.map((e) => `<li><div class="time">${e.allDay ? '종일' : hhmm(e.start)}</div><div class="main"><div class="t">${esc(e.title)}</div></div></li>`).join('') || '<li class="empty">오늘 남은 일정 없음</li>'}</ul>
+      <h4>✅ 먼저 할 일</h4>
+      <ul class="row-list">${o.map((i) => `<li><div class="main"><div class="t">${isOverdue(i) ? '⚠️ ' : ''}${esc(i.title || i.text || '')}</div>${i.due ? `<div class="s">마감 ${esc(String(i.due).slice(5, 16).replace('T', ' '))}</div>` : ''}</div></li>`).join('') || '<li class="empty">남은 할 일 없음</li>'}</ul>
+      <h4>🔔 다음 알림</h4>
+      <ul class="row-list">${al.map((a) => `<li><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div></div></li>`).join('') || '<li class="empty">오늘 남은 알림 없음</li>'}</ul>
+      ${w ? `<div class="s muted">🌤 ${esc(w.text)} ${w.temp}° · 강수확률 ${w.rain}%</div>` : ''}
+      <div class="inline wrap">${go('calendar', '📅')}${go('tasks', '✅')}${go('alerts', '🔔')}${go('route', '🌤')}</div>`;
+    $$('[data-go]', el).forEach((b) => b.onclick = () => ctx.openAgent?.(b.dataset.go));
   },
 
   // ---- 알림 담당: 오늘 알림 목록 + 기본 알림 시점 ----

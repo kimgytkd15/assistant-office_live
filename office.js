@@ -65,7 +65,7 @@ function island(x, y, topIds, botIds) {
     if (botIds[i]) SEATS[botIds[i]] = [x + i, y + 2, 'up'];
   }
 }
-island(15, 12, ['mail', 'calendar', 'alerts'], [null, null, null]);                   // 비서실
+island(15, 12, ['mail', 'calendar', 'alerts'], ['assist', null, null]);                   // 비서실
 island(21, 12, ['tasks', 'project', 'minutes'], ['commute', 'route', null]);         // 업무팀
 island(27, 12, ['routine', 'fitness', 'study'], ['notes', 'contacts', null]);        // 복지팀 · 개인팀
 island(15, 21, ['money', 'bills', 'shopping'], [null, null, null]);                  // 총무팀
