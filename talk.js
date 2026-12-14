@@ -3,7 +3,7 @@
 //   id: 직원 id | 'me'(사장님) | 'barista' | 'sys:🚰 정수기'(기기, 초상화 없음)
 import { ymd, state, save, toast } from './core.js';
 import { AGENTS, agentById, profile, statusOf, moodOf, factsOf, chatOf } from './agents.js';
-import { addBond as bump, tierOf, heartsOf, TIERS } from './bond.js';
+import { addBond as bump, tierOf, heartsOf, TIERS, bondHidden } from './bond.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -171,7 +171,8 @@ export function bondLine(id) {
 export function createTalk({ office, go, openAgent, openMe }) {
   const nm = (id) => profile(agentById(id)).name;
   const addBond = (id, reason) => bump(id, reason, nm(id));
-  const heartsTxt = (id) => `호감도 ♥ ${heartsOf(id)} · ${TIERS[tierOf(id)]}`;
+  // 사진 숨기기 중이면 호감도 글자도 빼기 (앞의 공백·괄호까지)
+  const heartsTxt = (id) => (bondHidden() ? '' : ` (호감도 ♥ ${heartsOf(id)} · ${TIERS[tierOf(id)]})`);
   const back = (id) => ({ label: '↩ 다른 이야기', run: () => staff(id, true) });
   const bye = (id) => ({ label: '👋 그만', run: () => go([{ id, text: T(id, [['네, 수고하십시오.', '알겠습니다.'], ['네, 언제든 불러 주세요!', '감사합니다, 사장님!', '그럼 일하러 가 볼게요!'],
     ['또 놀러 오세요! 기다릴게요 😊', '헤헤, 이야기해서 즐거웠어요!'], ['벌써 가요? 이따 또 와요 ❤️', '보고 싶으면 또 올 거죠? ❤️', '일 끝나고 같이 퇴근해요 ❤️']]) }], { kind: 'chat', id }) });
@@ -273,7 +274,7 @@ export function createTalk({ office, go, openAgent, openMe }) {
       { label: '👏 칭찬하기', run: () => {
         const up = addBond(id, 'praise'); office.say(id, up ? '❤️' : '😊', 2500);
         say(id, [T(id, [['감사합니다. 더 노력하겠습니다.', '과찬이십니다.'], ['정말요? 더 열심히 할게요!', '와, 감사합니다! 오늘 하루 종일 기분 좋을 것 같아요.', '사장님 덕분이에요!'],
-          ['사장님이 칭찬해 주시니까 날아갈 것 같아요!', '헤헤, 오늘 일기에 쓸래요 😊'], ['에이, 부끄럽게… 그래도 좋아요 ❤️', '사장님한테 칭찬받는 게 제일 좋아 ❤️']]), ...(up ? [`(${heartsTxt(id)})`] : [])], NEXT);
+          ['사장님이 칭찬해 주시니까 날아갈 것 같아요!', '헤헤, 오늘 일기에 쓸래요 😊'], ['에이, 부끄럽게… 그래도 좋아요 ❤️', '사장님한테 칭찬받는 게 제일 좋아 ❤️']]), ...(up && !bondHidden() ? [heartsTxt(id).trim()] : [])], NEXT);
       } },
       { label: '💭 고민 있어요?', run: () => say(id, [tierOf(id) === 0 ? '…업무상 특별한 고민은 없습니다.' : pickFor(id, WORRY, 'w')], tierOf(id) === 0
         ? [{ label: '🤝 그래도 말해 줘요', run: () => { addBond(id, 'worry'); say(id, ['…사실 ' + pickFor(id, WORRY, 'w') + '. 들어 주셔서 감사합니다.'], NEXT); } }, back(id)]
@@ -281,7 +282,7 @@ export function createTalk({ office, go, openAgent, openMe }) {
           { label: '💪 잘하고 있어요', run: () => { addBond(id, 'worry'); office.say(id, '😊', 2500); say(id, [T(id, ['', '그 말 한마디가 큰 힘이 돼요!', '사장님한테 그 말 들으니까 눈물 날 것 같아요 😊', '그 말 들으려고 열심히 하는 거예요 ❤️'])], NEXT); } }]) },
       { label: '🎯 목표 이야기', run: () => say(id, [`제 목표는 ${GOALS[agentById(id).dept] || '맡은 일을 잘 해내는 것'}이에요.`, T(id, ['이상입니다.', ['이번 달엔 꼭 해낼게요!', '중간에 한 번씩 점검받고 싶어요.'], '사장님이 응원해 주면 꼭 해낼 수 있어요 😊', '그리고… 사장님이랑 오래오래 함께하는 것도요 ❤️'])], NEXT) },
     ];
-    r.open([T(id, ['네. 면담 말씀이시죠? 말씀하십시오.', '네, 사장님. 편하게 말씀하세요.', '면담이요? 사장님이랑 이야기하는 거 좋아요 😊', '단둘이 면담이요? 두근거려요 ❤️']) + ` (${heartsTxt(id)})`], topics, [back(id)]);
+    r.open([T(id, ['네. 면담 말씀이시죠? 말씀하십시오.', '네, 사장님. 편하게 말씀하세요.', '면담이요? 사장님이랑 이야기하는 거 좋아요 😊', '단둘이 면담이요? 두근거려요 ❤️']) + heartsTxt(id)], topics, [back(id)]);
   }
 
   // ---------- 사적 대화 ----------
@@ -345,7 +346,7 @@ export function createTalk({ office, go, openAgent, openMe }) {
     office.sayTile(17, 1, `☕ ${n}잔 만드는 중…`, 4000);
     setTimeout(() => {
       AGENTS.forEach((a, i) => setTimeout(() => { addBond(a.id, 'treat'); office.say(a.id, pick(['감사합니다 사장님! ☕', '잘 마실게요! ❤️', '최고예요! 🙌']), 3000); }, i * 180));
-      toast(`직원 ${n}명에게 커피를 쐈어요 (호감도 +0.5)`);
+      toast(`직원 ${n}명에게 커피를 쐈어요${bondHidden() ? '' : ' (호감도 +0.5)'}`);
     }, 4200);
   }
 

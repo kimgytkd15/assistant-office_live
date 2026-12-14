@@ -52,11 +52,14 @@ export function applyDecay(agents, nameOf) {
     const n = due - b.dec; b.dec = due;
     if (b.v > 0) { const d = Math.min(n, b.v); b.v -= d; dropped.push(nameOf(a)); emit(a.id, -d / 2); }
   }
-  if (dropped.length) { save(); toast(`오래 안 찾아가서 ${dropped.slice(0, 3).join('·')}${dropped.length > 3 ? ` 외 ${dropped.length - 3}명` : ''}의 호감도가 내려갔어요 💔`); }
+  if (dropped.length) { save(); if (!bondHidden()) toast(`오래 안 찾아가서 ${dropped.slice(0, 3).join('·')}${dropped.length > 3 ? ` 외 ${dropped.length - 3}명` : ''}의 호감도가 내려갔어요 💔`); }
 }
 
 // 하트 5칸 (반 칸 표시) + 오늘 오른 횟수 (0/3). compact: 목록용 "♥ 2.5 (0/3)"
+// 설정의 '직원 사진 숨기기'를 켜면 호감도 표시도 함께 숨김 (이 기기에만)
+export const bondHidden = () => localStorage.getItem('hidePhotos') === '1';
 export function heartsHTML(id, compact = false) {
+  if (bondHidden()) return '';
   const v = rec(id).v, t = TIERS[tierOf(id)];
   const n = todayTimes(id), today = `<em class="hg${n >= DAILY_CAP ? ' full' : ''}" title="오늘 호감도 오른 횟수 / 하루 최대 ${DAILY_CAP}번 (한 번에 +0.5)">(${n}/${DAILY_CAP})</em>`;
   if (compact) return `<span class="hearts-c t${tierOf(id)}" title="호감도 ${v / 2} · ${t}">♥ ${v / 2} ${today}</span>`;

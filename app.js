@@ -8,7 +8,7 @@ import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './a
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
-import { touchBond, applyDecay, heartsHTML, onBondChange } from './bond.js';
+import { touchBond, applyDecay, heartsHTML, onBondChange, bondHidden } from './bond.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -143,7 +143,7 @@ let talk = null;
 // 호감도가 바뀌면: 지도 위 직원 머리 위에 +0.5 / -0.5, 열려 있는 대화창·업무창 하트도 즉시 갱신
 onBondChange((id, d) => {
   const txt = `${d > 0 ? '+' : ''}${d} ♥`;
-  office?.floatText(id, txt, d > 0);
+  if (!bondHidden()) office?.floatText(id, txt, d > 0);
   const nameEl = $('#vn:not([hidden]) .vn-name');
   if (nameEl && $('.vn-portrait', $('#vn')).dataset.id === id) {
     nameEl.innerHTML = `${esc(profile(agentById(id)).name)} ${heartsHTML(id)}`;
@@ -401,8 +401,8 @@ function openSettings() {
       <button class="btn btn-small" id="ph-import">📥 사진 가져오기</button>
       <span class="muted">${Object.values(state.data.agentProfiles).filter((v) => v?.photo || v?.cutout).length}명 사진 있음</span>
       <input type="file" id="ph-file" accept=".json,application/json" hidden /></div>
-    <div class="inline"><button class="btn btn-small${photosHidden() ? ' btn-primary' : ''}" id="ph-hide">${photosHidden() ? '🙈 사진 숨김 중 · 해제하기' : '🙈 직원 사진 숨기기'}</button>
-      <span class="muted">켜면 이 기기에서 사진 대신 도트 캐릭터로 보여요</span></div>
+    <div class="inline"><button class="btn btn-small${photosHidden() ? ' btn-primary' : ''}" id="ph-hide">${photosHidden() ? '🙂 직원 사진 보이기' : '🙈 직원 사진 숨기기'}</button>
+      <span class="muted">${photosHidden() ? '지금 사진과 호감도를 숨기는 중이에요 (이 기기만)' : '누르면 이 기기에서 사진 대신 도트 캐릭터로, 호감도도 안 보여요'}</span></div>
     <h4>오늘 예정된 알림</h4>
     <ul class="row-list">${computeAlarms(state.data, state.events).map((a) => `<li class="${a.at < Date.now() ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
   const offs = new Set(s.alarmOffsets), wds = new Set(s.workdays);
@@ -417,7 +417,7 @@ function openSettings() {
   };
   $('#ph-hide').onclick = () => {
     const on = !photosHidden(); on ? localStorage.setItem('hidePhotos', '1') : localStorage.removeItem('hidePhotos');
-    refresh(); rerenderPanel(); openSettings(); notice(on ? '직원 사진을 숨겼어요' : '직원 사진을 다시 보여 줘요');
+    refresh(); rerenderPanel(); openSettings(); notice(on ? '직원 사진과 호감도를 숨겼어요' : '직원 사진과 호감도를 다시 보여 줘요');
   };
   // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
   $('#ph-export').onclick = () => {
