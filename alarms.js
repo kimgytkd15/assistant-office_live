@@ -91,7 +91,7 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
   const sk = data.skin;
   if (sk && sk.remind !== false) {
     const special = (sk.weekly || []).filter((w) => (w.days || []).includes(weekday)).map((w) => w.name);
-    for (const [k, label, emoji] of [['am', '아침', '🌤️'], ['pm', '저녁', '🌙']]) {
+    for (const [k, label, emoji] of [['am', '아침', '🌤️'], ['noon', '점심', '☀️'], ['pm', '저녁', '🌙']]) {
       const steps = sk[k] || []; const t = sk[k + 'Time'];
       if (!steps.length || !t) continue;
       out.push({ id: `skin-${k}:${key}`, at: atTz(key, t, off), agent: 'routine',

@@ -44,6 +44,7 @@ export const ctx = {
 export function defaultSkin() {
   return {
     am: ['미온수 세안', '토너', '수분 세럼', '수분크림', '선크림'], amTime: '07:30',
+    noon: ['미스트로 수분 보충', '선크림 덧바르기', '립밤'], noonTime: '12:30',
     pm: ['1차 클렌징(오일)', '2차 클렌징(폼)', '토너', '세럼·앰플', '아이크림', '수분크림'], pmTime: '22:30',
     weekly: [{ name: '각질 케어', days: [2, 5] }, { name: '시트 마스크', days: [3, 0] }, { name: '클레이 팩', days: [6] }],
     remind: true, done: { date: '', ids: [] },

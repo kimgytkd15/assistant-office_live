@@ -36,6 +36,7 @@ function toOffice() {
 }
 function refresh() {
   if (!state.data.skin) { state.data.skin = defaultSkin(); save(); }
+  else if (!Array.isArray(state.data.skin.noon)) { const d = defaultSkin(); Object.assign(state.data.skin, { noon: d.noon, noonTime: d.noonTime }); save(); }
   applyDecay(AGENTS, (a) => profile(a).name);
   for (const a of AGENTS) office?.setBadge(a.id, badgeOf(a.id));
   office?.refresh();

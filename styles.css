@@ -424,3 +424,10 @@ body[data-view=settings] .view-list { display: none; }
 .sk-edit .field, #skw-in { width: 130px; padding: 5px 8px; }
 .sk-week { display: flex; align-items: center; gap: 3px; margin: 3px 0; font-size: 13px; }
 .sk-week .chip { padding: 2px 6px; font-size: 11px; }
+
+/* 순서·글자 수정 목록 */
+.ed-list { display: grid; gap: 4px; margin: 4px 0 10px; }
+.ed-row { display: flex; gap: 4px; align-items: center; }
+.ed-row .field { flex: 1; min-width: 0; padding: 5px 8px; }
+.ed-row .btn { padding: 4px 7px; min-width: 30px; }
+.ed-row .btn:disabled { opacity: .3; }
