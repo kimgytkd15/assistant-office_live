@@ -76,11 +76,13 @@ export async function loadDev() {
 }
 async function setStatus(row, status) {
   if (state.mode !== 'demo') {
-    const { error } = await cloud.sb.from('dev_feed').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id);
-    if (error) { toast('저장하지 못했어요: ' + error.message); return; }
+    // select()로 실제로 바뀐 행을 돌려받아, 권한 등으로 0건이면 실패로 알림 (조용히 무시되지 않게)
+    const { data, error } = await cloud.sb.from('dev_feed').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id).select('id');
+    if (error || !data?.length) { toast('저장하지 못했어요' + (error ? ': ' + error.message : ' (권한 없음)') + '. 잠시 뒤 다시 눌러 주세요.'); return; }
   }
   row.status = status; ctx.rerenderPanel(); ctx.refresh();
-  toast(status === 'approved' ? '승인했어요. PC 작업이 다음 실행 때 고칩니다.' : '보류했어요.');
+  const dep = row.kind === 'deps';
+  toast(status === 'approved' ? (dep ? '업데이트를 맡겼어요. 09·14·19시 PC 작업이 작업 브랜치에서 올립니다.' : '승인했어요. 09·14·19시 PC 작업이 작업 브랜치에서 고칩니다.') : (dep ? '이번 업데이트는 넘길게요.' : '보류했어요.'));
 }
 
 // ---------- 상태·대사 ----------
