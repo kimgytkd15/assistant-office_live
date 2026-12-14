@@ -216,6 +216,7 @@ function typeLine() {
   speaker(line.id); if (dlg.kind !== 'talk') office?.select(line.id);
   dlg.full = line.text; let n = 0; t.textContent = '';
   $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true; $('.vn-choices', el).hidden = true;
+  if (dlg.kind === 'talk' && !line.choices) showTalkActs(el);   // 직원 대화는 첫 줄부터 버튼을 보여 줌
   clearInterval(dlg.typing);
   dlg.typing = setInterval(() => { t.textContent = dlg.full.slice(0, ++n); if (n >= dlg.full.length) finishLine(); }, 26);
 }
@@ -229,11 +230,16 @@ function finishLine() {
     return;
   }
   $('.vn-next', el).hidden = last; acts.hidden = !last;
+  if (dlg.kind === 'talk') return showTalkActs(el);
   if (last) acts.innerHTML = dlg.kind === 'chat'
     ? `${dlg.id ? '<button class="vn-btn" data-act="chat">💬 더 이야기하기</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">닫기</button>`
     : dlg.kind === 'talk'
     ? '<button class="vn-btn" data-act="chat">💬 대화하기</button><button class="vn-btn ghost" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>'
     : `${dlg.id ? '<button class="vn-btn" data-act="work">📋 자세히</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">${dlg.kind === 'briefing' ? '브리핑 끝' : '확인'}</button>`;
+}
+function showTalkActs(el) {
+  const acts = $('.vn-actions', el); acts.hidden = false;
+  acts.innerHTML = '<button class="vn-btn" data-act="chat">💬 대화하기</button><button class="vn-btn ghost" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>';
 }
 function choose(i) {
   const c = dlg.script[dlg.i]?.choices?.[i]; if (!c || dlg.typing) return;
