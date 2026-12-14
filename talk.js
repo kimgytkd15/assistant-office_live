@@ -59,6 +59,29 @@ export function createTalk({ office, go, openAgent, openMe }) {
     ['또 놀러 오세요! 기다릴게요 😊', '헤헤, 이야기해서 즐거웠어요!'], ['벌써 가요? 이따 또 와요 ❤️', '보고 싶으면 또 올 거죠? ❤️', '일 끝나고 같이 퇴근해요 ❤️']]) }], { kind: 'chat', id }) });
   const say = (id, lines, choices) => go(lines.map((text, i) => ({ id, text, ...(i === lines.length - 1 && choices ? { choices } : {}) })), { kind: 'chat', id });
 
+  const sayBase = say;
+  const NEXT = 'next';   // 이 자리에 오면 대화를 이어 감
+  const BRIDGE = [['다른 말씀 있으십니까?', '또 하실 말씀 있으십니까?'], ['또 무슨 이야기 할까요?', '다른 이야기도 해요!', '그리고요? 또 궁금한 거 있어요?'],
+    ['헤헤, 또 이야기해요! 😊', '사장님이랑 이야기하니까 재밌다! 또 뭐 할까요?'], ['더 이야기해요 ❤️ 아직 안 보내 줄 거예요!', '조금만 더 있다 가요 ❤️ 또 뭐 이야기할까요?']];
+  const CLOSE = [['이야기 감사했습니다.', '좋은 시간이었습니다.'], ['오늘 이야기 즐거웠어요!', '이야기 나눠 주셔서 감사해요!'],
+    ['사장님이랑 이야기하니까 시간 가는 줄 몰랐어요 😊', '오늘 수다 최고였어요 😊'], ['벌써 끝이에요? 아쉽다 ❤️', '이야기 더 하고 싶은데… 이따 또 와요 ❤️']];
+  // 면담·사적 대화: 한 소재가 끝나면 바로 다음 소재를 골라 3번까지 이어서 이야기함
+  function rounds(id, n, used, lead, again) {
+    let picked = '';
+    const cont = (lines) => n < 3 ? again(id, n + 1, [...used, picked], lines)
+      : sayBase(id, [...lines, T(id, CLOSE)].filter(Boolean), [back(id), bye(id)]);
+    return {
+      say: (i2, lines, ch) => (ch === NEXT ? cont(lines) : sayBase(i2, lines, ch)),
+      open: (greet, topics, extra, max = 9) => {
+        const pool = topics.filter((x) => !used.includes(x.label));
+        const left = (max < pool.length ? pool.sort(() => Math.random() - 0.5).slice(0, max) : pool)
+          .map((x) => ({ label: x.label, run: () => { picked = x.label; x.run(); } }));
+        if (lead) sayBase(id, [...lead, `${T(id, BRIDGE)} (대화 ${n}/3)`].filter(Boolean), [...left, bye(id)]);
+        else sayBase(id, greet, [...left, ...extra]);
+      },
+    };
+  }
+
   // ---------- 직원: 첫 메뉴 ----------
   function staff(id, again = false) {
     const m = moodOf(id), s = statusOf(id);
@@ -100,69 +123,68 @@ export function createTalk({ office, go, openAgent, openMe }) {
   }
 
   // ---------- 면담 ----------
-  function oneOnOne(id) {
-    say(id, [T(id, ['네. 면담 말씀이시죠? 말씀하십시오.', '네, 사장님. 편하게 말씀하세요.', '면담이요? 사장님이랑 이야기하는 거 좋아요 😊', '단둘이 면담이요? 두근거려요 ❤️']) + ` (${heartsTxt(id)})`], [
+  function oneOnOne(id, n = 1, used = [], lead = null) {
+    const r = rounds(id, n, used, lead, oneOnOne), say = r.say;
+    const topics = [
       { label: '😊 요즘 어때요?', run: () => {
         const m = moodOf(id), up = addBond(id, 'care');
         say(id, [m === 'urgent' ? T(id, ['업무량이 많습니다.', '요즘 좀 정신없어요… 그래도 버틸 만해요!', '솔직히 좀 힘들어요… 그래도 사장님이 물어봐 주니까 괜찮아요.', '힘들었는데 사장님 보니까 다 풀렸어요 ❤️'])
           : m === 'busy' ? T(id, ['바쁘지만 문제없습니다.', '바쁘긴 한데 보람 있어요.', '바빠도 재밌어요! 사장님 덕분이에요 😊', '바빠도 사장님 생각하면서 버텨요 ❤️'])
           : T(id, ['무난합니다.', ['요즘 일이 손에 잘 붙어서 좋아요.', '여유가 있어서 공부도 조금씩 하고 있어요.'], '요즘 진짜 즐거워요! 회사 오는 게 기다려져요 😊', '요즘 행복해요. 다 사장님 때문이에요 ❤️']),
-          ...(up ? [T(id, ['…신경 써 주셔서 감사합니다.', '물어봐 주셔서 감사해요. 힘이 나요!', '이렇게 챙겨 주시는 거 정말 좋아요 😊', '역시 사장님밖에 없어요 ❤️'])] : [])], [back(id), bye(id)]);
+          ...(up ? [T(id, ['…신경 써 주셔서 감사합니다.', '물어봐 주셔서 감사해요. 힘이 나요!', '이렇게 챙겨 주시는 거 정말 좋아요 😊', '역시 사장님밖에 없어요 ❤️'])] : [])], NEXT);
       } },
       { label: '👏 칭찬하기', run: () => {
         const up = addBond(id, 'praise'); office.say(id, up ? '❤️' : '😊', 2500);
         say(id, [T(id, [['감사합니다. 더 노력하겠습니다.', '과찬이십니다.'], ['정말요? 더 열심히 할게요!', '와, 감사합니다! 오늘 하루 종일 기분 좋을 것 같아요.', '사장님 덕분이에요!'],
-          ['사장님이 칭찬해 주시니까 날아갈 것 같아요!', '헤헤, 오늘 일기에 쓸래요 😊'], ['에이, 부끄럽게… 그래도 좋아요 ❤️', '사장님한테 칭찬받는 게 제일 좋아 ❤️']]), ...(up ? [`(${heartsTxt(id)})`] : [])], [back(id), bye(id)]);
+          ['사장님이 칭찬해 주시니까 날아갈 것 같아요!', '헤헤, 오늘 일기에 쓸래요 😊'], ['에이, 부끄럽게… 그래도 좋아요 ❤️', '사장님한테 칭찬받는 게 제일 좋아 ❤️']]), ...(up ? [`(${heartsTxt(id)})`] : [])], NEXT);
       } },
       { label: '💭 고민 있어요?', run: () => say(id, [tierOf(id) === 0 ? '…업무상 특별한 고민은 없습니다.' : pickFor(id, WORRY, 'w')], tierOf(id) === 0
-        ? [{ label: '🤝 그래도 말해 줘요', run: () => { addBond(id, 'worry'); say(id, ['…사실 ' + pickFor(id, WORRY, 'w') + '. 들어 주셔서 감사합니다.'], [back(id), bye(id)]); } }, back(id)]
-        : [{ label: '🤝 같이 고민해 보자', run: () => { addBond(id, 'worry'); say(id, [T(id, ['', '그렇게 말씀해 주시니 마음이 놓여요. 감사합니다!', '역시 사장님이 최고예요 😊', '사장님이 있어서 다행이야 ❤️'])], [back(id), bye(id)]); } },
-          { label: '💪 잘하고 있어요', run: () => { addBond(id, 'worry'); office.say(id, '😊', 2500); say(id, [T(id, ['', '그 말 한마디가 큰 힘이 돼요!', '사장님한테 그 말 들으니까 눈물 날 것 같아요 😊', '그 말 들으려고 열심히 하는 거예요 ❤️'])], [back(id), bye(id)]); } }]) },
-      { label: '🎯 목표 이야기', run: () => say(id, [`제 목표는 ${GOALS[agentById(id).dept] || '맡은 일을 잘 해내는 것'}이에요.`, T(id, ['이상입니다.', ['이번 달엔 꼭 해낼게요!', '중간에 한 번씩 점검받고 싶어요.'], '사장님이 응원해 주면 꼭 해낼 수 있어요 😊', '그리고… 사장님이랑 오래오래 함께하는 것도요 ❤️'])], [back(id), bye(id)]) },
-      back(id),
-    ]);
+        ? [{ label: '🤝 그래도 말해 줘요', run: () => { addBond(id, 'worry'); say(id, ['…사실 ' + pickFor(id, WORRY, 'w') + '. 들어 주셔서 감사합니다.'], NEXT); } }, back(id)]
+        : [{ label: '🤝 같이 고민해 보자', run: () => { addBond(id, 'worry'); say(id, [T(id, ['', '그렇게 말씀해 주시니 마음이 놓여요. 감사합니다!', '역시 사장님이 최고예요 😊', '사장님이 있어서 다행이야 ❤️'])], NEXT); } },
+          { label: '💪 잘하고 있어요', run: () => { addBond(id, 'worry'); office.say(id, '😊', 2500); say(id, [T(id, ['', '그 말 한마디가 큰 힘이 돼요!', '사장님한테 그 말 들으니까 눈물 날 것 같아요 😊', '그 말 들으려고 열심히 하는 거예요 ❤️'])], NEXT); } }]) },
+      { label: '🎯 목표 이야기', run: () => say(id, [`제 목표는 ${GOALS[agentById(id).dept] || '맡은 일을 잘 해내는 것'}이에요.`, T(id, ['이상입니다.', ['이번 달엔 꼭 해낼게요!', '중간에 한 번씩 점검받고 싶어요.'], '사장님이 응원해 주면 꼭 해낼 수 있어요 😊', '그리고… 사장님이랑 오래오래 함께하는 것도요 ❤️'])], NEXT) },
+    ];
+    r.open([T(id, ['네. 면담 말씀이시죠? 말씀하십시오.', '네, 사장님. 편하게 말씀하세요.', '면담이요? 사장님이랑 이야기하는 거 좋아요 😊', '단둘이 면담이요? 두근거려요 ❤️']) + ` (${heartsTxt(id)})`], topics, [back(id)]);
   }
 
   // ---------- 사적 대화 ----------
-  function smalltalk(id) {
-    const t = tierOf(id);
+  function smalltalk(id, n = 1, used = [], lead = null) {
+    const t = tierOf(id), r = rounds(id, n, used, lead, smalltalk), say = r.say;
       const topics = [
-      { label: '🌤 날씨', run: () => { const w = state.weather; say(id, [w ? `오늘 ${w.text}, ${w.temp}°래요.${w.rain >= 50 ? T(id, [' 우산 챙기십시오.', ' 비 온다니까 우산 챙기세요!', ' 비 온대요! 우산 없으면 제 거 같이 써요 😊', ' 비 온대요. 우산 하나로 같이 쓰고 가요 ❤️']) : T(id, ['', ' 산책하기 좋겠어요.', ' 점심 먹고 같이 산책할래요? 😊', ' 이런 날은 사장님이랑 걷고 싶어요 ❤️'])}` : '창밖 보니 날씨 괜찮아 보여요. 수아한테 물어보면 정확히 알려 줄 거예요.'], [back(id), bye(id)]); } },
+      { label: '🌤 날씨', run: () => { const w = state.weather; say(id, [w ? `오늘 ${w.text}, ${w.temp}°래요.${w.rain >= 50 ? T(id, [' 우산 챙기십시오.', ' 비 온다니까 우산 챙기세요!', ' 비 온대요! 우산 없으면 제 거 같이 써요 😊', ' 비 온대요. 우산 하나로 같이 쓰고 가요 ❤️']) : T(id, ['', ' 산책하기 좋겠어요.', ' 점심 먹고 같이 산책할래요? 😊', ' 이런 날은 사장님이랑 걷고 싶어요 ❤️'])}` : '창밖 보니 날씨 괜찮아 보여요. 수아한테 물어보면 정확히 알려 줄 거예요.'], NEXT); } },
       { label: '🍱 점심 메뉴', run: () => { const f = pick(LUNCH); say(id, [T(id, [`${f} 정도 무난할 것 같습니다.`, `오늘은 ${f} 어떠세요?`, `오늘은 ${f} 어때요? 같이 먹으러 가요!`, `${f} 먹으러 갈래요? 제가 살게요 ❤️`])], [
-        { label: '👍 좋아요', run: () => say(id, [T(id, ['네, 그렇게 하시죠.', `그럼 ${f}로 가요! 맛집은 제가 알아 둘게요.`, `좋아요! 제가 자리 잡아 둘게요 😊`, `야호 ❤️ 점심시간만 기다릴게요!`])], [back(id), bye(id)]) },
-        { label: '🔄 다른 거', run: () => say(id, [`그럼 ${pick(LUNCH.filter((x) => x !== f))}는요? 요즘 자주 생각나더라고요.`], [back(id), bye(id)]) },
+        { label: '👍 좋아요', run: () => say(id, [T(id, ['네, 그렇게 하시죠.', `그럼 ${f}로 가요! 맛집은 제가 알아 둘게요.`, `좋아요! 제가 자리 잡아 둘게요 😊`, `야호 ❤️ 점심시간만 기다릴게요!`])], NEXT) },
+        { label: '🔄 다른 거', run: () => say(id, [`그럼 ${pick(LUNCH.filter((x) => x !== f))}는요? 요즘 자주 생각나더라고요.`], NEXT) },
       ]); } },
       { label: '🎨 취미', run: () => say(id, [t === 0 ? '사적인 이야기라서… ' + pickFor(id, HOBBIES, 'h').split('.')[0] + ' 정도입니다.' : pickFor(id, HOBBIES, 'h') + '.',
-        ...(t >= 1 && chatOf(id).length ? [pick(chatOf(id))] : []), ...(t >= 2 ? [T(id, ['', '', '다음에 사장님도 같이 해요! 😊', '사장님이랑 같이 하면 더 재밌을 것 같아요 ❤️'])] : [])], [back(id), bye(id)]) },
-      { label: '🌴 주말 계획', run: () => say(id, [t === 3 ? `주말에 사장님이랑 ${pickFor(id, DATES, ymd().slice(0, 7))} 가고 싶어요 ❤️ 시간 돼요?` : t === 0 ? '특별한 계획은 없습니다.' : pickFor(id, WEEKEND, ymd().slice(0, 7) + id) + (t === 2 ? '. 사장님은요? 같이 갈래요? 😊' : '. 사장님은요?')], [back(id), bye(id)]) },
+        ...(t >= 1 && chatOf(id).length ? [pick(chatOf(id))] : []), ...(t >= 2 ? [T(id, ['', '', '다음에 사장님도 같이 해요! 😊', '사장님이랑 같이 하면 더 재밌을 것 같아요 ❤️'])] : [])], NEXT) },
+      { label: '🌴 주말 계획', run: () => say(id, [t === 3 ? `주말에 사장님이랑 ${pickFor(id, DATES, ymd().slice(0, 7))} 가고 싶어요 ❤️ 시간 돼요?` : t === 0 ? '특별한 계획은 없습니다.' : pickFor(id, WEEKEND, ymd().slice(0, 7) + id) + (t === 2 ? '. 사장님은요? 같이 갈래요? 😊' : '. 사장님은요?')], NEXT) },
       { label: '😊 오늘 기분 어때요?', run: () => {
         const m = moodOf(id), d = pick(MOODS_DAY[new Date().getDay()] || ['그냥 평범한 하루예요.']);
-        say(id, [m === 'urgent' ? '솔직히 좀 정신없어요…' : m === 'busy' ? '바쁘지만 괜찮아요!' : '좋아요!', d, T(id, ['', '', '사장님 와 주셔서 더 좋아졌어요 😊', '사장님 얼굴 보니까 최고예요 ❤️'])].filter(Boolean), [back(id), bye(id)]);
+        say(id, [m === 'urgent' ? '솔직히 좀 정신없어요…' : m === 'busy' ? '바쁘지만 괜찮아요!' : '좋아요!', d, T(id, ['', '', '사장님 와 주셔서 더 좋아졌어요 😊', '사장님 얼굴 보니까 최고예요 ❤️'])].filter(Boolean), NEXT);
       } },
-      { label: '🎁 추천해 줘요', run: () => say(id, ['뭘 추천해 드릴까요?'], Object.keys(RECO).map((k) => ({ label: { 노래: '🎵 노래', 영화: '🎬 영화', 책: '📖 책', 간식: '🍪 간식' }[k], run: () => say(id, [pickFor(id, RECO[k], k), T(id, ['', '한번 들어 보세요!', '다음에 같이 해요! 😊', '사장님이랑 같이 하고 싶어서 추천하는 거예요 ❤️'])].filter(Boolean), [back(id), bye(id)]) }))) },
-      { label: '🌆 퇴근하고 뭐 해요?', run: () => say(id, [tierOf(id) === 3 ? '사장님이랑 저녁 먹고 싶은데… 시간 돼요? ❤️' : pickFor(id, AFTER, ymd() + 'a')], [back(id), bye(id)]) },
-      { label: '✨ 요즘 빠진 거', run: () => say(id, [pickFor(id, INTO, 'into' + ymd().slice(0, 7)), ...(t >= 2 ? ['사장님도 한번 해 볼래요?'] : [])], [back(id), bye(id)]) },
-      { label: '🌠 어릴 때 꿈', run: () => say(id, [pickFor(id, DREAM, 'dream'), T(id, ['', '지금 일도 좋아요!', '그래도 지금 여기가 제일 좋아요 😊', '지금 꿈은… 비밀이에요 ❤️'])].filter(Boolean), [back(id), bye(id)]) },
-      { label: '🐾 반려동물 있어요?', run: () => say(id, [pickFor(id, PET, 'pet')], [back(id), bye(id)]) },
-      { label: '🍲 좋아하는 음식', run: () => say(id, [pickFor(id, FOOD, 'food'), T(id, ['', '', '다음에 같이 먹으러 가요!', '제가 맛있는 집 데려갈게요 ❤️'])].filter(Boolean), [back(id), bye(id)]) },
+      { label: '🎁 추천해 줘요', run: () => say(id, ['뭘 추천해 드릴까요?'], Object.keys(RECO).map((k) => ({ label: { 노래: '🎵 노래', 영화: '🎬 영화', 책: '📖 책', 간식: '🍪 간식' }[k], run: () => say(id, [pickFor(id, RECO[k], k), T(id, ['', '한번 들어 보세요!', '다음에 같이 해요! 😊', '사장님이랑 같이 하고 싶어서 추천하는 거예요 ❤️'])].filter(Boolean), NEXT) }))) },
+      { label: '🌆 퇴근하고 뭐 해요?', run: () => say(id, [tierOf(id) === 3 ? '사장님이랑 저녁 먹고 싶은데… 시간 돼요? ❤️' : pickFor(id, AFTER, ymd() + 'a')], NEXT) },
+      { label: '✨ 요즘 빠진 거', run: () => say(id, [pickFor(id, INTO, 'into' + ymd().slice(0, 7)), ...(t >= 2 ? ['사장님도 한번 해 볼래요?'] : [])], NEXT) },
+      { label: '🌠 어릴 때 꿈', run: () => say(id, [pickFor(id, DREAM, 'dream'), T(id, ['', '지금 일도 좋아요!', '그래도 지금 여기가 제일 좋아요 😊', '지금 꿈은… 비밀이에요 ❤️'])].filter(Boolean), NEXT) },
+      { label: '🐾 반려동물 있어요?', run: () => say(id, [pickFor(id, PET, 'pet')], NEXT) },
+      { label: '🍲 좋아하는 음식', run: () => say(id, [pickFor(id, FOOD, 'food'), T(id, ['', '', '다음에 같이 먹으러 가요!', '제가 맛있는 집 데려갈게요 ❤️'])].filter(Boolean), NEXT) },
       { label: '👂 요즘 사내 소식', run: () => {
         const others = AGENTS.filter((x) => x.id !== id), o = pick(others), on = profile(o).name;
-        say(id, [pick([`${on} 씨 취미 알아요? "${pickFor(o.id, HOBBIES, 'h')}"래요.`, `${on} 씨가 탕비실 간식을 몰래 다 먹는다는 소문이…! 비밀이에요 🤫`, `${on} 씨가 요즘 일을 엄청 잘한대요. 칭찬해 주세요!`, `${on} 씨 오늘 옷 예쁘지 않아요? 요일마다 바뀌더라고요.`])], [back(id), bye(id)]);
+        say(id, [pick([`${on} 씨 취미 알아요? "${pickFor(o.id, HOBBIES, 'h')}"래요.`, `${on} 씨가 탕비실 간식을 몰래 다 먹는다는 소문이…! 비밀이에요 🤫`, `${on} 씨가 요즘 일을 엄청 잘한대요. 칭찬해 주세요!`, `${on} 씨 오늘 옷 예쁘지 않아요? 요일마다 바뀌더라고요.`])], NEXT);
       } },
-      { label: '❓ 질문 받기', run: () => { const qz = pick(ASK); say(id, [qz.q], qz.a.map(([l, r]) => ({ label: l, run: () => say(id, [r, T(id, ['', '', '사장님이랑 취향 이야기하니까 재밌어요 😊', '사장님에 대해 하나 더 알게 됐어요 ❤️'])].filter(Boolean), [back(id), bye(id)]) }))); } },
-      ...(t >= 1 ? [{ label: '💬 나는 어때요?', run: () => say(id, [T(id, ['', pick(['사장님은 늘 공정하셔서 좋아요.', '사장님 덕분에 일하기 편해요!']), pick(['사장님은 제가 아는 사람 중에 제일 멋져요 😊', '사장님이랑 일하는 게 제일 즐거워요!']), pick(['그걸 꼭 말로 해야 알아요? 너무 좋아요 ❤️', '세상에서 제일 좋아요 ❤️'])])], [back(id), bye(id)]) }] : []),
+      { label: '❓ 질문 받기', run: () => { const qz = pick(ASK); say(id, [qz.q], qz.a.map(([l, r]) => ({ label: l, run: () => say(id, [r, T(id, ['', '', '사장님이랑 취향 이야기하니까 재밌어요 😊', '사장님에 대해 하나 더 알게 됐어요 ❤️'])].filter(Boolean), NEXT) }))); } },
+      ...(t >= 1 ? [{ label: '💬 나는 어때요?', run: () => say(id, [T(id, ['', pick(['사장님은 늘 공정하셔서 좋아요.', '사장님 덕분에 일하기 편해요!']), pick(['사장님은 제가 아는 사람 중에 제일 멋져요 😊', '사장님이랑 일하는 게 제일 즐거워요!']), pick(['그걸 꼭 말로 해야 알아요? 너무 좋아요 ❤️', '세상에서 제일 좋아요 ❤️'])])], NEXT) }] : []),
       ];
-      // 매번 소재 4개를 골라서 보여 줌 (대화가 덜 반복되게)
-      const shown = [...topics].sort(() => Math.random() - 0.5).slice(0, 4);
-    say(id, [T(id, ['업무 시간이라… 짧게만 이야기하시죠.', ['헤헤, 무슨 이야기 할까요?', '좋아요, 잠깐 쉬어 가요!'], '좋아요! 사장님이랑 수다 떠는 거 제일 좋아요.', '헤헤, 둘이서만 이야기하는 거죠? ❤️'])], [
-      ...shown,
-      { label: '☕ 커피 한잔 할래요?', run: () => {
+      const coffee = { label: '☕ 커피 한잔 할래요?', run: () => {
         const ok = office.callTo(id, 'cafe'); if (ok) addBond(id, 'coffee');
-        say(id, [ok ? T(id, ['…네, 잠깐이라면요.', '좋아요! 카페에서 기다릴게요 ☕', '완전 좋아요! 먼저 가서 자리 잡을게요 😊', '커피 데이트예요? ❤️ 카페에서 기다릴게요!']) : '카페 자리가 꽉 찼네요. 다음에 꼭 같이 가요!'], ok ? null : [back(id)]);
-      } },
-      back(id),
-    ]);
+        sayBase(id, [ok ? T(id, ['…네, 잠깐이라면요.', '좋아요! 카페에서 기다릴게요 ☕', '완전 좋아요! 먼저 가서 자리 잡을게요 😊', '커피 데이트예요? ❤️ 카페에서 기다릴게요!']) : '카페 자리가 꽉 찼네요. 다음에 꼭 같이 가요!'], ok ? null : [back(id)]);
+      } };
+    // 매번 소재 4개(이어지는 대화에서는 3개)를 골라서 보여 줌 (대화가 덜 반복되게)
+    r.open([T(id, ['업무 시간이라… 짧게만 이야기하시죠.', ['헤헤, 무슨 이야기 할까요?', '좋아요, 잠깐 쉬어 가요!'], '좋아요! 사장님이랑 수다 떠는 거 제일 좋아요.', '헤헤, 둘이서만 이야기하는 거죠? ❤️'])],
+      topics, [coffee, back(id)], n === 1 ? 4 : 3);
   }
+
 
   // ---------- 카페 (바리스타) ----------
   const DRINKS = [['☕', '아메리카노', true], ['🥛', '카페라테', true], ['🍦', '바닐라라테', true], ['🍵', '녹차라테', true], ['🧋', '밀크티', false], ['🍹', '자몽에이드', false]];
