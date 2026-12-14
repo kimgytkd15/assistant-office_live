@@ -42,7 +42,7 @@ function editRows(key, names) {
 function editTarget(key) {
   const r = state.data.routines, s = skin();
   if (key === 'rt') return { arr: r.list, get: (i) => r.list[i], set: (i, v) => { r.list[i] = v; }, make: (v) => v,
-    rename: (o, n) => { r.checked = r.checked.map((x) => (x === o ? n : x)); } };
+    rename: (o, n) => { r.checked = r.checked.map((x) => (x === o ? n : x)); const al = r.alarms || {}; if (al[o]) { al[n] = al[o]; delete al[o]; } } };
   if (key === 'wk') return { arr: (s.weekly ||= []), get: (i) => s.weekly[i].name, set: (i, v) => { s.weekly[i].name = v; }, make: (v) => ({ name: v, days: [new Date().getDay()] }),
     rename: (o, n) => { s.done.ids = s.done.ids.map((x) => (x === 'sp:' + o ? 'sp:' + n : x)); } };
   const arr = (s[key] ||= []);
@@ -51,6 +51,7 @@ function editTarget(key) {
 }
 // 다시 그려도 펼친 편집 칸은 열린 채로 둠
 const openKeep = new Set();
+let askAlarm = '';   // 알림 등록을 물어볼 루틴 이름
 function keepOpen(el) {
   $$('details[data-keep]', el).forEach((d) => {
     d.open = openKeep.has(d.dataset.keep);
@@ -868,20 +869,29 @@ export const RENDER = {
   },
 
   routine(el) {
-    const r = state.data.routines; const h = state.data.health.log;
+    const r = state.data.routines; const h = state.data.health.log; const al = (r.alarms ||= {});
     el.innerHTML = `
       <div class="say">오늘 루틴 <b>${r.checked.length}/${r.list.length}</b>${r.checked.length === r.list.length && r.list.length ? ' · 완벽해요! 🌿' : ''}</div>
       <h4>매일 루틴</h4>
       <ul class="row-list check">${r.list.map((x, i) => `
         <li class="${r.checked.includes(x) ? 'on' : ''}" data-r="${i}"><span>${r.checked.includes(x) ? '✅' : '⬜'}</span>
-        <div class="main"><div class="t">${esc(x)}</div></div><button class="btn btn-small btn-ghost" data-rdel="${i}">✕</button></li>`).join('') || '<li class="empty">루틴을 추가해 보세요</li>'}</ul>
+        <div class="main"><div class="t">${esc(x)}</div></div>
+        <button class="btn btn-small btn-ghost" data-ralarm="${i}" aria-label="${esc(x)} 알림 설정">${al[x] ? `⏰ ${esc(al[x])}` : '🔕'}</button>
+        <button class="btn btn-small btn-ghost" data-rdel="${i}">✕</button></li>`).join('') || '<li class="empty">루틴을 추가해 보세요</li>'}</ul>
+      ${askAlarm && r.list.includes(askAlarm) ? `<div class="rt-ask">
+        <div class="t">⏰ '<b>${esc(askAlarm)}</b>' 알림도 등록할까요?</div>
+        <div class="inline"><input type="time" class="field" id="rt-time" value="${esc(al[askAlarm] || '09:00')}" />
+          <button class="btn btn-small btn-primary" data-act="ralarm-ok">${al[askAlarm] ? '시각 바꾸기' : '알림 등록'}</button>
+          ${al[askAlarm] ? '<button class="btn btn-small" data-act="ralarm-off">알림 끄기</button>' : ''}
+          <button class="btn btn-small btn-ghost" data-act="ralarm-no">${al[askAlarm] ? '닫기' : '괜찮아요'}</button></div>
+      </div>` : ''}
       <div class="inline"><input class="field grow" id="rt-in" placeholder="새 루틴 (예: 영양제 먹기)" /><button class="btn btn-small" data-act="radd">추가</button></div>
       <details class="cm-edit" data-keep="rt"><summary>✏️ 매일 루틴 순서·이름 고치기</summary>${editRows('rt', r.list)}</details>
       ${skinHTML()}
 `;
     bindSkin(el); bindEditRows(el); keepOpen(el);
     $$('[data-r]', el).forEach((li) => li.onclick = (e) => {
-      if (e.target.closest('[data-rdel]')) return;
+      if (e.target.closest('[data-rdel],[data-ralarm]')) return;
       const x = r.list[+li.dataset.r];
       r.checked = r.checked.includes(x) ? r.checked.filter((y) => y !== x) : [...r.checked, x]; changed();
       if (r.checked.length === r.list.length) ctx.say('routine', '오늘 루틴 완벽해요! 🌿');
@@ -889,7 +899,16 @@ export const RENDER = {
     $$('[data-rdel]', el).forEach((b) => b.onclick = () => {
       const x = r.list[+b.dataset.rdel]; r.list.splice(+b.dataset.rdel, 1); r.checked = r.checked.filter((y) => y !== x); changed();
     });
-    $('[data-act=radd]', el).onclick = () => { const v = $('#rt-in', el).value.trim(); if (v && !r.list.includes(v)) { r.list.push(v); changed(); } };
+    // 루틴을 추가하면 알림 등록 여부를 물어봄 (⏰/🔕 버튼으로 나중에 바꿀 수도 있음)
+    $('[data-act=radd]', el).onclick = () => { const v = $('#rt-in', el).value.trim(); if (v && !r.list.includes(v)) { r.list.push(v); askAlarm = v; changed(); } };
+    $('#rt-in', el).onkeydown = (e) => { if (e.key === 'Enter') $('[data-act=radd]', el).click(); };
+    $$('[data-ralarm]', el).forEach((b) => b.onclick = () => { const x = r.list[+b.dataset.ralarm]; askAlarm = askAlarm === x ? '' : x; ctx.rerenderPanel(); });
+    const ok = $('[data-act=ralarm-ok]', el);
+    if (ok) {
+      ok.onclick = () => { const t = $('#rt-time', el).value; if (!t) return toast('시각을 골라 주세요'); al[askAlarm] = t; toast(`매일 ${t}에 '${askAlarm}' 알림을 드릴게요`); askAlarm = ''; changed(); };
+      $('[data-act=ralarm-no]', el).onclick = () => { askAlarm = ''; ctx.rerenderPanel(); };
+      const off = $('[data-act=ralarm-off]', el); if (off) off.onclick = () => { delete al[askAlarm]; askAlarm = ''; changed(); };
+    }
   },
 
   notes(el) {

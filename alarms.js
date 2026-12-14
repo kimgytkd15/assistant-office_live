@@ -100,5 +100,12 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
     }
   }
 
+  // 7) 매일 루틴 알림 (routines.alarms: { 루틴 이름: 'HH:MM' })
+  const rt = data.routines || {};
+  for (const [name, t] of Object.entries(rt.alarms || {})) {
+    if (!t || !(rt.list || []).includes(name)) continue;
+    out.push({ id: `rt:${name}:${key}`, at: atTz(key, t, off), agent: 'routine', title: `🌿 루틴 시간이에요: ${name}`, body: '끝내면 소라 창에서 체크해 주세요.' });
+  }
+
   return out.sort((a, b) => a.at - b.at);
 }

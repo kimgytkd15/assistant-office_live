@@ -431,3 +431,7 @@ body[data-view=settings] .view-list { display: none; }
 .ed-row .field { flex: 1; min-width: 0; padding: 5px 8px; }
 .ed-row .btn { padding: 4px 7px; min-width: 30px; }
 .ed-row .btn:disabled { opacity: .3; }
+
+/* 루틴 알림 등록 묻기 */
+.rt-ask { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #7c6cf0) 14%, transparent); display: grid; gap: 6px; font-size: 13px; }
+.rt-ask .field { width: 110px; padding: 5px 8px; }
