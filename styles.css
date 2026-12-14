@@ -392,3 +392,19 @@ body[data-view=settings] .view-list { display: none; }
   .roster .st { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .roster .mini { width: 28px; height: 28px; flex: none; }
 }
+
+.hearts .hg, .hearts-c .hg { font-style: normal; font-size: 10.5px; font-weight: 600; margin-left: 4px; opacity: .7; }
+.hearts .hg.full, .hearts-c .hg.full { color: #ff5a7a; opacity: 1; }
+.vn-name { overflow: visible; }
+.bond-float { position: absolute; left: 90px; top: -22px; z-index: 3; transform: translateX(-50%); font-weight: 800; font-size: 15px; pointer-events: none; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,.6); animation: bondUp 1.6s ease-out forwards; }
+.bond-float.up { color: #ff5a7a; }
+.bond-float.down { color: #8fa6c8; animation-name: bondDown; }
+@keyframes bondUp { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
+@keyframes bondDown { 0% { opacity: 0; transform: translate(-50%, -10px); } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 26px); } }
+
+.cm-edit { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.cm-edit summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.cm-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; margin: 8px 0; }
+.cm-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+.cm-grid .field { min-width: 0; padding: 6px; }

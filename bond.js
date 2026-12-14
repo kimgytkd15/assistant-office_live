@@ -14,6 +14,13 @@ function rec(id) {
   return b;
 }
 export const bondV = (id) => rec(id).v;
+// 호감도가 바뀔 때 알림 받기 (화면에 +0.5 / -0.5 띄우기용): cb(id, 하트 변화량)
+const listeners = new Set();
+export const onBondChange = (cb) => listeners.add(cb);
+const emit = (id, d) => listeners.forEach((cb) => { try { cb(id, d); } catch { /* 표시 실패는 무시 */ } });
+// 오늘 오른 양(하트) / 하루 최대(하트)
+export const todayGain = (id) => { const b = rec(id); return (b.gain?.date === ymd() ? b.gain.n : 0) / 2; };
+export const DAILY_MAX = DAILY_CAP / 2;
 export const heartsOf = (id) => rec(id).v / 2;
 // 0: 사무적(0~1.5) · 1: 약간 친근(2~3) · 2: 매우 친근(3.5~4.5) · 3: 애인(5)
 export const tierOf = (id) => { const v = rec(id).v; return v >= MAX ? 3 : v >= 7 ? 2 : v >= 4 ? 1 : 0; };
@@ -29,6 +36,7 @@ export function addBond(id, reason, name) {
   if (b.gain.n >= DAILY_CAP) return false;
   const before = tierOf(id);
   b.day[reason] = today; b.gain.n++; b.v = Math.min(MAX, b.v + 1); b.last = today; b.dec = 0; save();
+  emit(id, 0.5);
   const after = tierOf(id);
   if (after > before && name) toast(after === 3 ? `💘 ${name}와(과) 연인이 됐어요!` : `${name}와(과) 더 가까워졌어요 (${TIERS[after]})`);
   return true;
@@ -41,16 +49,17 @@ export function applyDecay(agents, nameOf) {
     const b = rec(a.id), due = Math.floor((today - dayNum(b.last)) / DECAY_DAYS);
     if (due <= b.dec) continue;
     const n = due - b.dec; b.dec = due;
-    if (b.v > 0) { b.v = Math.max(0, b.v - n); dropped.push(nameOf(a)); }
+    if (b.v > 0) { const d = Math.min(n, b.v); b.v -= d; dropped.push(nameOf(a)); emit(a.id, -d / 2); }
   }
   if (dropped.length) { save(); toast(`오래 안 찾아가서 ${dropped.slice(0, 3).join('·')}${dropped.length > 3 ? ` 외 ${dropped.length - 3}명` : ''}의 호감도가 내려갔어요 💔`); }
 }
 
-// 하트 5칸 (반 칸 표시). compact: 목록용 "♥ 2.5"
+// 하트 5칸 (반 칸 표시) + 오늘 오른 양 (0/1). compact: 목록용 "♥ 2.5 (0/1)"
 export function heartsHTML(id, compact = false) {
   const v = rec(id).v, t = TIERS[tierOf(id)];
-  if (compact) return `<span class="hearts-c t${tierOf(id)}" title="호감도 ${v / 2} · ${t}">♥ ${v / 2}</span>`;
+  const g = todayGain(id), today = `<em class="hg${g >= DAILY_MAX ? ' full' : ''}" title="오늘 오른 호감도 / 하루 최대">(${g}/${DAILY_MAX})</em>`;
+  if (compact) return `<span class="hearts-c t${tierOf(id)}" title="호감도 ${v / 2} · ${t}">♥ ${v / 2} ${today}</span>`;
   let s = '';
   for (let i = 0; i < 5; i++) s += `<i class="${v >= i * 2 + 2 ? 'f' : v === i * 2 + 1 ? 'h' : 'e'}">♥</i>`;
-  return `<span class="hearts t${tierOf(id)}" title="호감도 ${v / 2} / 5">${s}<small>${t}</small></span>`;
+  return `<span class="hearts t${tierOf(id)}" title="호감도 ${v / 2} / 5">${s}<small>${t}</small>${today}</span>`;
 }

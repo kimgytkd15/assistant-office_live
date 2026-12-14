@@ -373,6 +373,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const held = [];               // 누르고 있는 방향 (마지막에 누른 쪽 우선)
   let target = null, follow = false, locked = false;
   const tileBubbles = [];        // 기기 위 말풍선 { x, y, text, until }
+  const floats = [];             // 직원 머리 위 숫자 (+0.5 올라감 / -0.5 떨어짐) { id, text, up, t0 }
   const canStand = (x, y) => (x === 3 && y === 2) || walkable(x, y);
   function stepMe(dt) {
     if (locked) { held.length = 0; }
@@ -494,6 +495,7 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const ac of actors) overlay(ac, now);
     overlayMe(now);
+    drawFloats(now);
     if (camTarget) { camX += (camTarget[0] - camX) * 0.12; camY += (camTarget[1] - camY) * 0.12; clampCam(); if (Math.hypot(camTarget[0] - camX, camTarget[1] - camY) < 2) camTarget = null; }
   }
   const MOODC = { urgent: '#e5534b', busy: '#f0a030', idle: '#3fbf6f' };
@@ -532,6 +534,19 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(bx, by, bw, 22, 10); g.fill(); g.beginPath(); g.moveTo(sx - 5, by + 22); g.lineTo(sx + 5, by + 22); g.lineTo(sx, by + 28); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1; g.beginPath(); g.roundRect(bx, by, bw, 22, 10); g.stroke();
     g.fillStyle = '#2b2830'; g.fillText(t, bx + bw / 2, by + 11.5);
+  }
+  function drawFloats(now) {
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i], p = (now - f.t0) / 1800, ac = byId(f.id);
+      if (p >= 1 || !ac?.hx) { if (p >= 1) floats.splice(i, 1); continue; }
+      const [sx, sy] = toScreen(ac.hx, ac.hy), e = 1 - (1 - p) ** 2;
+      const y = f.up ? sy - 46 - e * 34 : sy - 46 + e * 30;
+      g.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+      g.font = '800 16px "Noto Sans KR", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.55)'; g.strokeText(f.text, sx, y);
+      g.fillStyle = f.up ? '#ff5a7a' : '#8fa6c8'; g.fillText(f.text, sx, y);
+      g.globalAlpha = 1;
+    }
   }
   function overlayMe(now) {
     const [sx, sy] = toScreen(me.hx, me.hy), name = meName();
@@ -644,6 +659,8 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
     lock(on) { locked = !!on; held.length = 0; if (on) { actBtn.disabled = true; } else updatePad(); },
     meSay(text, ms = 3000) { me.bubble = text; me.bubbleUntil = performance.now() + ms; },
     setItem(icon, ms = 60000) { me.item = icon; me.itemUntil = performance.now() + ms; },
+    // 호감도 변화 표시: up이면 위로 떠오르고, 아니면 아래로 떨어짐
+    floatText(id, text, up = true) { floats.push({ id, text, up, t0: performance.now() }); },
     sayTile(x, y, text, ms = 3000) { tileBubbles.push({ x, y, text, until: performance.now() + ms }); },
     focusMe() { camTarget = [(me.x + 0.5) * T, (me.y + 0.5) * T]; },
     // 직원을 회의실(room)이나 카페(cafe)로 부름 → 90초 뒤 자리로

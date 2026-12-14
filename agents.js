@@ -417,6 +417,7 @@ export function placeOf(id) {
 
 // ---------- 패널 렌더러 ----------
 const teamRow = (a) => { const m = moodOf(a.id); return `<li data-go="${a.id}" class="go"><span class="dot-${m}"></span><div class="main"><div class="t">${esc(profileName(a))} ${heartsHTML(a.id, true)} · ${esc(a.short)}${a.lead ? ' <small class="lead-tag">팀장</small>' : ''}</div><div class="s">${esc(statusOf(a.id))}</div></div></li>`; };
+let commuteEditDay = '';   // 출퇴근 수정 칸을 연 채로 다시 그리기 위한 날짜
 export const RENDER = {
   // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
   chief(el) {
@@ -633,6 +634,7 @@ export const RENDER = {
   },
 
   commute(el) {
+    commuteEditDay = commuteEditDay && commuteEditDay <= ymd() ? commuteEditDay : '';
     const c = state.data.commute; const l = todayLog(); const s = S();
     // 이번 주(월~일) 근무시간
     const now = new Date(); const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
@@ -650,7 +652,36 @@ export const RENDER = {
       <div class="inline">
         ${!l.in ? '<button class="btn btn-primary grow" data-act="in">🏢 출근하기</button>' : !l.out ? '<button class="btn btn-primary grow" data-act="out">🏠 퇴근하기</button>' : '<button class="btn grow" data-act="undo">퇴근 기록 취소</button>'}
       </div>
+      <details class="cm-edit"${commuteEditDay ? ' open' : ''}><summary>✏️ 출퇴근 시간 수정</summary>
+        <div class="cm-grid">
+          <label>날짜<input type="date" class="field" id="cm-day" value="${commuteEditDay || ymd()}" max="${ymd()}" /></label>
+          <label>출근<input type="time" class="field" id="cm-in" /></label>
+          <label>퇴근<input type="time" class="field" id="cm-out" /></label>
+        </div>
+        <div class="inline"><button class="btn btn-small btn-primary" id="cm-save">저장</button><button class="btn btn-small btn-ghost" id="cm-del">이 날 기록 지우기</button></div>
+        <div class="s muted">퇴근 칸을 비우면 출근만 기록돼요. 밤샘 근무처럼 퇴근이 출근보다 이르면 다음 날 퇴근으로 저장해요.</div>
+      </details>
       <div class="s muted">퇴근 ${s.leaveReminder}분 전(${s.workEnd} 기준)에 남은 할 일 정리 알림을 보내요.</div>`;
+    // 시간 수정: 날짜를 고르면 그날 기록을 채워 보여 줌
+    const toHM = (iso) => (iso ? hhmm(iso) : '');
+    const fill = () => { const v = c.log[$('#cm-day', el).value] || {}; $('#cm-in', el).value = toHM(v.in); $('#cm-out', el).value = toHM(v.out); };
+    fill(); $('#cm-day', el).onchange = fill;
+    $('#cm-save', el).onclick = () => {
+      const d = $('#cm-day', el).value, tin = $('#cm-in', el).value, tout = $('#cm-out', el).value;
+      if (!d) return toast('날짜를 골라 주세요');
+      if (!tin) return toast('출근 시간을 넣어 주세요');
+      const at = (day, t) => new Date(`${day}T${t}:00`);
+      const inAt = at(d, tin); let outAt = tout ? at(d, tout) : null;
+      if (outAt && outAt <= inAt) outAt.setDate(outAt.getDate() + 1);   // 자정 넘긴 퇴근
+      if (inAt > new Date()) return toast('아직 오지 않은 시간이에요');
+      c.log[d] = { in: inAt.toISOString(), ...(outAt ? { out: outAt.toISOString() } : {}) };
+      commuteEditDay = d; changed(); toast(`${d} 출퇴근 시간을 고쳤어요`); ctx.say('commute', '기록 고쳐 뒀어요! ✏️');
+    };
+    $('#cm-del', el).onclick = () => {
+      const d = $('#cm-day', el).value; if (!c.log[d]) return toast('이 날은 기록이 없어요');
+      if (!confirm(`${d} 출퇴근 기록을 지울까요?`)) return;
+      delete c.log[d]; commuteEditDay = d; changed(); toast('기록을 지웠어요');
+    };
     const act = (n, f) => { const b = $(`[data-act=${n}]`, el); if (b) b.onclick = f; };
     act('in', () => { c.log[ymd()] = { in: new Date().toISOString() }; changed(); ctx.say('commute', '좋은 하루 보내세요! 🏢'); });
     act('out', () => { c.log[ymd()].out = new Date().toISOString(); changed(); ctx.say('commute', '오늘도 수고 많으셨어요 🏠'); });

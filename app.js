@@ -8,7 +8,7 @@ import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './a
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK } from './office.js';
 import { createTalk, bondLine } from './talk.js';
-import { touchBond, applyDecay, heartsHTML } from './bond.js';
+import { touchBond, applyDecay, heartsHTML, onBondChange } from './bond.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -126,6 +126,18 @@ function closeAgent() {
 // 한 줄마다 말하는 직원이 바뀔 수 있는 대본 [{id, text}] — 비서 클릭, 아침 브리핑, 알림이 모두 같은 창을 씀
 const dlg = { script: [], i: 0, typing: null, full: '', id: null, kind: null, onEnd: null };
 let talk = null;
+// 호감도가 바뀌면: 지도 위 직원 머리 위에 +0.5 / -0.5, 열려 있는 대화창·업무창 하트도 즉시 갱신
+onBondChange((id, d) => {
+  const txt = `${d > 0 ? '+' : ''}${d} ♥`;
+  office?.floatText(id, txt, d > 0);
+  const nameEl = $('#vn:not([hidden]) .vn-name');
+  if (nameEl && $('.vn-portrait', $('#vn')).dataset.id === id) {
+    nameEl.innerHTML = `${esc(profile(agentById(id)).name)} ${heartsHTML(id)}`;
+    const f = document.createElement('span'); f.className = `bond-float ${d > 0 ? 'up' : 'down'}`; f.textContent = txt;
+    $('.vn-box', $('#vn')).appendChild(f); setTimeout(() => f.remove(), 1700);
+  }
+  if (state.selected === id && !$('#agent-panel').hidden) { const h = $('.ph-hearts'); if (h) h.innerHTML = heartsHTML(id); }
+});
 // 사장님이 직원에게 다가가 말 걸기 (직원은 그 자리에 멈춰 사장님을 봄)
 function talkTo(id) { if (dlg.kind === 'briefing') return; touchBond(id); state.selected = id; office?.select(id); talk.staff(id); }
 // 직원이 아닌 화자: 사장님(나)·바리스타·기기(sys:아이콘 이름)
