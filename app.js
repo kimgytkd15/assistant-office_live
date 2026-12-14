@@ -3,7 +3,7 @@ import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
-import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
+import { AGENTS, DEPTS, agentById, profile, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
@@ -103,16 +103,16 @@ function renderPanelHead(a, editing) {
     return;
   }
   head.innerHTML = `
-    <label class="photo-pick" title="직원 사진 바꾸기">${avatarHTML(a, 'face big')}<input type="file" accept="image/*" id="photo-in" hidden /><span class="cap">사진</span></label>
+    ${photosHidden() ? avatarHTML(a, 'face big') : `<label class="photo-pick" title="직원 사진 바꾸기">${avatarHTML(a, 'face big')}<input type="file" accept="image/*" id="photo-in" hidden /><span class="cap">사진</span></label>`}
     <div class="grow edit-fields"><input class="field" id="name-in" maxlength="10" value="${esc(p.name)}" />
       <div class="inline"><button class="btn btn-small btn-primary" id="name-save">저장</button>
       <button class="btn btn-small btn-ghost" id="photo-del" ${p.photo ? '' : 'hidden'}>사진 삭제</button>
       <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div>
-      <div class="week-ph"><div class="s muted">요일별 사진 (그 요일에만 보여요 · 배경 없는 PNG면 대화창에도)</div>
+      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (그 요일에만 보여요 · 배경 없는 PNG면 대화창에도)</div>
         <div class="week-slots">${DOW.map((d, i) => { const w = state.data.agentProfiles[a.id]?.week?.[i];
-          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div></div>`;
+          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div>`}</div>`;
   const prof = () => (state.data.agentProfiles[a.id] ||= {});
-  $('#photo-in').onchange = async (e) => {
+  if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { prof().photo = await resizePhoto(f); save(); refresh(); renderPanelHead(a, true); toast('사진을 바꿨어요 (이 기기에만 저장)'); }
     catch { toast('이 이미지는 열 수 없어요'); }
@@ -401,6 +401,8 @@ function openSettings() {
       <button class="btn btn-small" id="ph-import">📥 사진 가져오기</button>
       <span class="muted">${Object.values(state.data.agentProfiles).filter((v) => v?.photo || v?.cutout).length}명 사진 있음</span>
       <input type="file" id="ph-file" accept=".json,application/json" hidden /></div>
+    <div class="inline"><button class="btn btn-small${photosHidden() ? ' btn-primary' : ''}" id="ph-hide">${photosHidden() ? '🙈 사진 숨김 중 · 해제하기' : '🙈 직원 사진 숨기기'}</button>
+      <span class="muted">켜면 이 기기에서 사진 대신 도트 캐릭터로 보여요</span></div>
     <h4>오늘 예정된 알림</h4>
     <ul class="row-list">${computeAlarms(state.data, state.events).map((a) => `<li class="${a.at < Date.now() ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
   const offs = new Set(s.alarmOffsets), wds = new Set(s.workdays);
@@ -412,6 +414,10 @@ function openSettings() {
       briefing: $('#st-briefing').value || s.briefing, workStart: $('#st-start').value || s.workStart, workEnd: $('#st-end').value || s.workEnd,
       leaveReminder: +$('#st-leave').value, home: $('#st-home').value.trim(), office: $('#st-office').value.trim() };
     save(); refresh(); rerenderPanel(); openSettings(); notice('저장되었습니다');
+  };
+  $('#ph-hide').onclick = () => {
+    const on = !photosHidden(); on ? localStorage.setItem('hidePhotos', '1') : localStorage.removeItem('hidePhotos');
+    refresh(); rerenderPanel(); openSettings(); notice(on ? '직원 사진을 숨겼어요' : '직원 사진을 다시 보여 줘요');
   };
   // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
   $('#ph-export').onclick = () => {

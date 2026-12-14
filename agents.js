@@ -362,8 +362,11 @@ export function dialogueFor(a, name) {
 }
 // 사무실 안은 항상 캐릭터. 정보창·현황 카드는 사용자가 올린 직원 사진(기기에만 저장)이 있으면 사진, 없으면 캐릭터 초상.
 // 요일별 사진(week[0~6], 0=일)이 있으면 그날은 그 사진. 배경 없는 사진(cutout)이 없으면 대화창은 도트 캐릭터로
+// 설정의 '직원 사진 숨기기' (이 기기에만 적용) — 켜면 어디서나 사진 대신 도트 캐릭터
+export const photosHidden = () => localStorage.getItem('hidePhotos') === '1';
 export const profile = (a) => {
   const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[new Date().getDay()];
+  if (photosHidden()) return { name: pr.name || a.name, photo: '', cutout: '' };
   return { name: pr.name || a.name, photo: w?.photo || pr.photo || '', cutout: w?.photo || w?.cutout ? (w.cutout || '') : (pr.cutout || '') };
 };
 
