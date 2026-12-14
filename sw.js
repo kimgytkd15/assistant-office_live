@@ -1,5 +1,5 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-const CACHE = 'office-d6e98bc';
+const CACHE = 'office-05e475c';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'talk.js', 'bond.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'manifest.webmanifest',
   'icons/bisasil-192.png', 'icons/bisasil-512.png', 'icons/bisasil-maskable-512.png', 'icons/apple-touch-180.png', 'icons/badge-72.png'];
 

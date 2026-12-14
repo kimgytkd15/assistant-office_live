@@ -3,7 +3,7 @@
 //   내리는 법: 2주(14일) 동안 대화도 업무 보기도 없으면 0.5개씩 (14일마다 반복)
 import { ymd, state, save, toast } from './core.js';
 
-const MAX = 10, DAILY_CAP = 2, DECAY_DAYS = 14;
+const MAX = 10, DAILY_CAP = 3, DECAY_DAYS = 14;   // 하루에 직원별 3번까지 (+0.5씩)
 export const TIERS = ['사무적', '약간 친근', '매우 친근', '애인'];
 const dayNum = (d) => Math.floor(new Date(d + 'T00:00:00').getTime() / 86400000);
 
@@ -21,6 +21,7 @@ const emit = (id, d) => listeners.forEach((cb) => { try { cb(id, d); } catch { /
 // 오늘 오른 양(하트) / 하루 최대(하트)
 export const todayGain = (id) => { const b = rec(id); return (b.gain?.date === ymd() ? b.gain.n : 0) / 2; };
 export const DAILY_MAX = DAILY_CAP / 2;
+export const todayTimes = (id) => { const b = rec(id); return b.gain?.date === ymd() ? b.gain.n : 0; };
 export const heartsOf = (id) => rec(id).v / 2;
 // 0: 사무적(0~1.5) · 1: 약간 친근(2~3) · 2: 매우 친근(3.5~4.5) · 3: 애인(5)
 export const tierOf = (id) => { const v = rec(id).v; return v >= MAX ? 3 : v >= 7 ? 2 : v >= 4 ? 1 : 0; };
@@ -54,10 +55,10 @@ export function applyDecay(agents, nameOf) {
   if (dropped.length) { save(); toast(`오래 안 찾아가서 ${dropped.slice(0, 3).join('·')}${dropped.length > 3 ? ` 외 ${dropped.length - 3}명` : ''}의 호감도가 내려갔어요 💔`); }
 }
 
-// 하트 5칸 (반 칸 표시) + 오늘 오른 양 (0/1). compact: 목록용 "♥ 2.5 (0/1)"
+// 하트 5칸 (반 칸 표시) + 오늘 오른 횟수 (0/3). compact: 목록용 "♥ 2.5 (0/3)"
 export function heartsHTML(id, compact = false) {
   const v = rec(id).v, t = TIERS[tierOf(id)];
-  const g = todayGain(id), today = `<em class="hg${g >= DAILY_MAX ? ' full' : ''}" title="오늘 오른 호감도 / 하루 최대">(${g}/${DAILY_MAX})</em>`;
+  const n = todayTimes(id), today = `<em class="hg${n >= DAILY_CAP ? ' full' : ''}" title="오늘 호감도 오른 횟수 / 하루 최대 ${DAILY_CAP}번 (한 번에 +0.5)">(${n}/${DAILY_CAP})</em>`;
   if (compact) return `<span class="hearts-c t${tierOf(id)}" title="호감도 ${v / 2} · ${t}">♥ ${v / 2} ${today}</span>`;
   let s = '';
   for (let i = 0; i < 5; i++) s += `<i class="${v >= i * 2 + 2 ? 'f' : v === i * 2 + 1 ? 'h' : 'e'}">♥</i>`;
