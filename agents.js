@@ -49,6 +49,14 @@ function editTarget(key) {
   return { arr, get: (i) => arr[i], set: (i, v) => { arr[i] = v; }, make: (v) => v,
     rename: (o, n) => { s.done.ids = s.done.ids.map((x) => (x === key + ':' + o ? key + ':' + n : x)); } };
 }
+// 다시 그려도 펼친 편집 칸은 열린 채로 둠
+const openKeep = new Set();
+function keepOpen(el) {
+  $$('details[data-keep]', el).forEach((d) => {
+    d.open = openKeep.has(d.dataset.keep);
+    d.ontoggle = () => { d.open ? openKeep.add(d.dataset.keep) : openKeep.delete(d.dataset.keep); };
+  });
+}
 function bindEditRows(el) {
   const at = (b, attr) => { const [k, i] = b.dataset[attr].split(':'); return [editTarget(k), +i]; };
   $$('[data-ed]', el).forEach((inp) => inp.onchange = () => {
@@ -488,7 +496,7 @@ function skinHTML() {
       <h4>🧴 피부관리 <small class="muted">${st.total - st.left}/${st.total}</small></h4>
       ${SKIN_PARTS.map(([k, label]) => `<div class="s"><b>${label}</b> ${esc(s[k + 'Time'] || '')}</div>${list(k, s[k] || [])}`).join('')}
       ${sp.length ? `<div class="s"><b>✨ 오늘의 스페셜 케어 (${DOW_K[wd]})</b></div>${list('sp', sp.map((w) => w.name))}` : ''}
-      <details class="cm-edit"><summary>✏️ 피부관리 루틴 고치기</summary>
+      <details class="cm-edit" data-keep="skin"><summary>✏️ 피부관리 루틴 고치기</summary>
         ${SKIN_PARTS.map(([k, label]) => `<div class="s"><b>${label} 단계</b> <small class="muted">▲▼ 순서 · 칸을 눌러 글자 수정</small></div>${editRows(k, s[k] || [])}`).join('')}
         <div class="s"><b>✨ 요일별 스페셜 케어</b></div>
         ${editRows('wk', (s.weekly || []).map((w) => w.name))}
@@ -868,10 +876,10 @@ export const RENDER = {
         <li class="${r.checked.includes(x) ? 'on' : ''}" data-r="${i}"><span>${r.checked.includes(x) ? '✅' : '⬜'}</span>
         <div class="main"><div class="t">${esc(x)}</div></div><button class="btn btn-small btn-ghost" data-rdel="${i}">✕</button></li>`).join('') || '<li class="empty">루틴을 추가해 보세요</li>'}</ul>
       <div class="inline"><input class="field grow" id="rt-in" placeholder="새 루틴 (예: 영양제 먹기)" /><button class="btn btn-small" data-act="radd">추가</button></div>
-      <details class="cm-edit"><summary>✏️ 매일 루틴 순서·이름 고치기</summary>${editRows('rt', r.list)}</details>
+      <details class="cm-edit" data-keep="rt"><summary>✏️ 매일 루틴 순서·이름 고치기</summary>${editRows('rt', r.list)}</details>
       ${skinHTML()}
 `;
-    bindSkin(el); bindEditRows(el);
+    bindSkin(el); bindEditRows(el); keepOpen(el);
     $$('[data-r]', el).forEach((li) => li.onclick = (e) => {
       if (e.target.closest('[data-rdel]')) return;
       const x = r.list[+li.dataset.r];
