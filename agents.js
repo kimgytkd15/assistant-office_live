@@ -294,7 +294,11 @@ export function dialogueFor(a, name) {
   return lines;
 }
 // 사무실 안은 항상 캐릭터. 정보창·현황 카드는 사용자가 올린 직원 사진(기기에만 저장)이 있으면 사진, 없으면 캐릭터 초상.
-export const profile = (a) => ({ name: state.data.agentProfiles[a.id]?.name || a.name, photo: state.data.agentProfiles[a.id]?.photo || '', cutout: state.data.agentProfiles[a.id]?.cutout || '' });
+// 요일별 사진(week[0~6], 0=일)이 있으면 그날은 그 사진. 배경 없는 사진(cutout)이 없으면 대화창은 도트 캐릭터로
+export const profile = (a) => {
+  const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[new Date().getDay()];
+  return { name: pr.name || a.name, photo: w?.photo || pr.photo || '', cutout: w?.photo || w?.cutout ? (w.cutout || '') : (pr.cutout || '') };
+};
 
 export function avatarHTML(a, cls = 'av') {
   const p = profile(a);

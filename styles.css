@@ -408,3 +408,12 @@ body[data-view=settings] .view-list { display: none; }
 .cm-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; margin: 8px 0; }
 .cm-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
 .cm-grid .field { min-width: 0; padding: 6px; }
+
+/* 요일별 사진 칸 */
+.week-ph { margin-top: 8px; }
+.week-slots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 4px; }
+.wslot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+.wslot label { width: 100%; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; overflow: hidden; cursor: pointer; color: var(--muted); }
+.wslot img { width: 100%; height: 100%; object-fit: cover; }
+.wslot.today label { border: 2px solid var(--accent); }
+.wslot .wdel { position: absolute; top: -4px; right: -4px; width: 16px; height: 16px; border-radius: 50%; border: 0; background: #e5534b; color: #fff; font-size: 9px; line-height: 16px; padding: 0; cursor: pointer; }

@@ -92,6 +92,19 @@ export function adopt(remote) {
 }
 
 // 이미지 파일 → 가운데 정사각형으로 잘라 256px JPEG dataURL (정보창·현황 카드용)
+// 배경 없는(투명) PNG·WebP는 비율 그대로 줄여 대화창 전신 이미지로 씀
+export function resizeCutout(file, maxH = 640) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxH / img.height), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src); resolve(c.toDataURL('image/webp', 0.9));
+    };
+    img.onerror = reject; img.src = URL.createObjectURL(file);
+  });
+}
 export function resizePhoto(file, size = 256) {
   return new Promise((resolve, reject) => {
     const img = new Image();

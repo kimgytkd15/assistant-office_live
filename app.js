@@ -1,12 +1,12 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
-import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto } from './core.js';
+import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto, resizeCutout } from './core.js';
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
 import { AGENTS, DEPTS, agentById, profile, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
-import { createOffice, spritePortrait, BOSS_LOOK } from './office.js';
+import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
 import { touchBond, applyDecay, heartsHTML, onBondChange } from './bond.js';
 
@@ -105,7 +105,10 @@ function renderPanelHead(a, editing) {
     <div class="grow edit-fields"><input class="field" id="name-in" maxlength="10" value="${esc(p.name)}" />
       <div class="inline"><button class="btn btn-small btn-primary" id="name-save">저장</button>
       <button class="btn btn-small btn-ghost" id="photo-del" ${p.photo ? '' : 'hidden'}>사진 삭제</button>
-      <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div></div>`;
+      <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div>
+      <div class="week-ph"><div class="s muted">요일별 사진 (그 요일에만 보여요 · 배경 없는 PNG면 대화창에도)</div>
+        <div class="week-slots">${DOW.map((d, i) => { const w = state.data.agentProfiles[a.id]?.week?.[i];
+          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div></div>`;
   const prof = () => (state.data.agentProfiles[a.id] ||= {});
   $('#photo-in').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -113,6 +116,15 @@ function renderPanelHead(a, editing) {
     catch { toast('이 이미지는 열 수 없어요'); }
   };
   $('#photo-del').onclick = () => { delete prof().photo; save(); refresh(); renderPanelHead(a, true); };
+  $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const day = +inp.dataset.wk, slot = { photo: await resizePhoto(f) };
+      if (/png|webp/.test(f.type)) slot.cutout = await resizeCutout(f);
+      (prof().week ||= {})[day] = slot; save(); refresh(); renderPanelHead(a, true); toast(`${DOW[day]}요일 사진을 넣었어요 (이 기기에만 저장)`);
+    } catch { toast('이 이미지는 열 수 없어요'); }
+  });
+  $$('[data-wdel]', head).forEach((b) => b.onclick = () => { if (prof().week) delete prof().week[+b.dataset.wdel]; save(); refresh(); renderPanelHead(a, true); });
   $('#name-save').onclick = () => {
     const n = $('#name-in').value.trim(); if (!n) return;
     prof().name = n; save(); paintAgents(); refresh(); renderPanelHead(a, false); say(a.id, `앞으로 ${n}(이)라고 불러 주세요!`);
@@ -395,7 +407,7 @@ function openSettings() {
   };
   // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
   $('#ph-export').onclick = () => {
-    const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }) }]));
+    const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout || v?.week).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }) }]));
     if (!Object.keys(out).length) return toast('이 기기에 사진이 없어요');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = `비서실-직원사진-${ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -410,7 +422,8 @@ function openSettings() {
         if (!agentById(k) || !v) continue;
         const p = (state.data.agentProfiles[k] ||= {});
         if (ok(v.photo)) p.photo = v.photo; if (ok(v.cutout)) p.cutout = v.cutout;
-        if (ok(v.photo) || ok(v.cutout)) n++;
+        if (v.week && typeof v.week === 'object') for (const [d, w] of Object.entries(v.week)) if (/^[0-6]$/.test(d) && w && (ok(w.photo) || ok(w.cutout))) (p.week ||= {})[d] = { ...(ok(w.photo) && { photo: w.photo }), ...(ok(w.cutout) && { cutout: w.cutout }) };
+        if (ok(v.photo) || ok(v.cutout) || v.week) n++;
       }
       if (!n) return toast('사진 파일이 아니에요');
       save(); refresh(); openSettings(); notice(`직원 ${n}명 사진을 넣었어요`);

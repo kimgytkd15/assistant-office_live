@@ -177,15 +177,32 @@ function bfs(from, to) {
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+// ================== 요일별 옷·포즈 ==================
+// 월요일은 원래 옷. 다른 요일은 직원마다 정해진 옷 종류·색·포즈 (같은 요일이면 늘 같은 모습)
+const TOPS = ['blazer', 'hoodie', 'knit', 'tee', 'shirt', 'dress', 'vest'];
+const TOP_COLORS = ['#2f3a4f', '#8a3b4a', '#3f6e5a', '#c98a1a', '#6a5acd', '#e8d9c8', '#4a6fc4', '#b0567a', '#5d6670', '#f2c14e', '#7cc5cf', '#d9775a', '#9cbf6a', '#f3b9b4'];
+const PANTS_COLORS = ['#3c4150', '#2b3a5c', '#5a4a3a', '#6b6f78', '#2a2a30', '#7a6a55'];
+const POSES = ['wave', 'hips', 'cross', 'phone', 'coffee', 'none'];
+const hashStr = (str) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+export const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+export function lookFor(a, day = new Date().getDay()) {
+  if (day === 1) return { ...a.look, pose: 'none' };
+  const h = (k) => hashStr(a.id + ':' + day + ':' + k);
+  const top = TOPS[h('t') % TOPS.length];
+  return { ...a.look, top, shirt: TOP_COLORS[h('c') % TOP_COLORS.length], pants: PANTS_COLORS[h('p') % PANTS_COLORS.length],
+    inner: h('i') % 2 ? '#f4f1ea' : '#2b2f3a', pose: POSES[h('o') % POSES.length], weekend: day === 0 || day === 6 };
+}
+
 // ================== 도트 사람 ==================
-const SKIN = '#f3cfb3', SKIN_D = '#e0b394', PANTS = '#3c4150', SHOE = '#2a2a30';
-function person(g, cx, fy, look, dir, step, sitting, typing) {
+const SKIN = '#f3cfb3', SKIN_D = '#e0b394', PANTS_DEF = '#3c4150', SHOE = '#2a2a30';
+function person(g, cx, fy, look, dir, step, sitting, typing, pose = 'none') {
   // cx, fy: 발 중심 월드 좌표. 몸 12×20 도트
   const p = PX, X = (i) => cx + (i - 6) * p, Y = (j) => fy + (j - 20) * p;
   const r = (i, j, w, h, c) => { g.fillStyle = c; g.fillRect(X(i), Y(j), w * p, h * p); };
   g.fillStyle = 'rgba(40,30,40,.22)'; g.beginPath(); g.ellipse(cx, fy - p, 5 * p, 1.8 * p, 0, 0, 7); g.fill();
   const lift = sitting ? 3 : 0;
   // 다리
+  const PANTS = look.top === 'dress' ? SKIN_D : (look.pants || PANTS_DEF);
   if (!sitting) {
     const a = step ? 1 : 0, b = step ? 0 : 1;
     if (dir === 'left' || dir === 'right') { r(4 + a, 16, 2, 3, PANTS); r(6 + b, 16, 2, 3, PANTS); r(4 + a, 19, 2, 1, SHOE); r(6 + b, 19, 2, 1, SHOE); }
@@ -193,11 +210,30 @@ function person(g, cx, fy, look, dir, step, sitting, typing) {
   }
   const j0 = lift;
   // 몸통 + 팔
-  r(3, 10 + j0, 6, 6, look.shirt); r(3, 15 + j0, 6, 1, shade(look.shirt, .82));
-  const arm = typing ? (Math.floor(typing) % 2) : 0;
-  if (dir !== 'up') { r(2, 11 + j0 + arm, 1, 4, look.shirt); r(9, 11 + j0 + (1 - arm), 1, 4, look.shirt); r(2, 15 + j0 + arm, 1, 1, SKIN); r(9, 15 + j0 + (1 - arm), 1, 1, SKIN); }
-  else { r(2, 11 + j0, 1, 4, look.shirt); r(9, 11 + j0, 1, 4, look.shirt); }
-  if (dir === 'down') r(5, 10 + j0, 2, 1, SKIN);           // 목/옷깃
+  const sh = look.shirt, top = look.top || 'shirt';
+  r(3, 10 + j0, 6, 6, sh); r(3, 15 + j0, 6, 1, shade(sh, .82));
+  if (top === 'dress') { r(3, 15 + j0, 6, sitting ? 2 : 3, sh); r(3, (sitting ? 16 : 17) + j0, 6, 1, shade(sh, .8)); }
+  // 옷 종류별 무늬 (앞모습 위주)
+  if (dir === 'down') {
+    if (top === 'blazer') { r(5, 10 + j0, 2, 4, look.inner); r(4, 10 + j0, 1, 2, shade(sh, .75)); r(7, 10 + j0, 1, 2, shade(sh, .75)); }
+    else if (top === 'hoodie') { r(4, 10 + j0, 4, 1, shade(sh, .78)); r(5, 11 + j0, 1, 2, '#f4f1ea'); r(6, 11 + j0, 1, 2, '#f4f1ea'); r(4, 13 + j0, 4, 2, shade(sh, .88)); }
+    else if (top === 'knit') { r(3, 12 + j0, 6, 1, shade(sh, .85)); r(3, 14 + j0, 6, 1, shade(sh, .85)); r(5, 10 + j0, 2, 1, SKIN); }
+    else if (top === 'vest') { r(5, 10 + j0, 2, 5, look.inner); r(4, 13 + j0, 1, 1, '#c9a25a'); }
+    else if (top === 'tee') { r(5, 10 + j0, 2, 1, SKIN); r(4, 12 + j0, 4, 2, shade(sh, 1.18)); }
+    else r(5, 10 + j0, 2, 1, SKIN);                        // 셔츠: 목/옷깃
+  } else if (dir === 'up' && top === 'hoodie') r(3, 9 + j0, 6, 2, shade(sh, .78));
+  const sleeve = top === 'tee' ? 2 : 4, arm = typing ? (Math.floor(typing) % 2) : 0;
+  const armC = (i, j0a) => { r(i, 11 + j0a, 1, sleeve, top === 'vest' ? look.inner : sh); if (sleeve < 4) r(i, 11 + j0a + sleeve, 1, 4 - sleeve, SKIN); };
+  const stand = !sitting && !step && !typing && dir === 'down' && pose !== 'none';
+  if (stand) {   // 서 있을 때 포즈
+    const ac = top === 'vest' ? look.inner : sh;
+    if (pose === 'wave') { armC(2, j0); r(2, 15 + j0, 1, 1, SKIN); r(10, 8 + j0, 1, 4, ac); r(10, 7 + j0, 1, 1, SKIN); r(11, 6 + j0, 1, 1, SKIN); }
+    else if (pose === 'hips') { r(1, 11 + j0, 1, 3, ac); r(10, 11 + j0, 1, 3, ac); r(2, 14 + j0, 1, 1, SKIN); r(9, 14 + j0, 1, 1, SKIN); }
+    else if (pose === 'cross') { r(2, 11 + j0, 1, 2, ac); r(9, 11 + j0, 1, 2, ac); r(3, 12 + j0, 6, 2, shade(ac, .86)); r(3, 13 + j0, 1, 1, SKIN); r(8, 12 + j0, 1, 1, SKIN); }
+    else if (pose === 'phone') { armC(2, j0); r(2, 15 + j0, 1, 1, SKIN); r(9, 9 + j0, 1, 4, ac); r(8, 7 + j0, 1, 2, SKIN); r(9, 6 + j0, 1, 3, '#2b2f3a'); }
+    else if (pose === 'coffee') { r(2, 11 + j0, 1, 2, ac); r(3, 13 + j0, 1, 1, SKIN); r(3, 12 + j0, 2, 3, '#f4f1ea'); r(3, 12 + j0, 2, 1, '#7a4a2e'); armC(9, j0); r(9, 15 + j0, 1, 1, SKIN); }
+  } else if (dir !== 'up') { armC(2, j0 + arm); armC(9, j0 + (1 - arm)); r(2, 15 + j0 + arm, 1, 1, SKIN); r(9, 15 + j0 + (1 - arm), 1, 1, SKIN); }
+  else { armC(2, j0); armC(9, j0); }
   // 머리
   r(3, 3 + j0, 6, 7, SKIN); r(3, 9 + j0, 6, 1, SKIN_D);
   hair(r, look, dir, j0);
@@ -228,11 +264,12 @@ function shade(hex, k) {
 // 목록·대화창용 도트 얼굴 (사진이 없을 때)
 const pcache = new Map();
 export function spritePortrait(agent, px = 96) {
-  const key = agent.id + px; if (pcache.has(key)) return pcache.get(key);
+  const day = new Date().getDay(), lk = agent.look ? (agent.id && agent.dept ? lookFor(agent, day) : agent.look) : agent.look;
+  const key = agent.id + px + ':' + day; if (pcache.has(key)) return pcache.get(key);
   const cv = document.createElement('canvas'); cv.width = cv.height = px; const g = cv.getContext('2d');
   g.fillStyle = '#e9e6f4'; g.beginPath(); g.arc(px / 2, px / 2, px / 2, 0, 7); g.fill();
   g.imageSmoothingEnabled = false; g.save(); const k = px / (T * 1.05); g.scale(k, k);
-  person(g, T * .52, T * 1.45, agent.look, 'down', 0, false, 0); g.restore();
+  person(g, T * .52, T * 1.45, lk, 'down', 0, false, 0, lk.pose || 'none'); g.restore();
   const u = cv.toDataURL(); pcache.set(key, u); return u;
 }
 
@@ -478,7 +515,8 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
       const fx = (ac.x + 0.5) * T, fy = (ac.y + 1) * T - (sit ? 2 : 0);
       list.push({ z: fy + (sit && ac.dir === 'down' ? -4 : 2), f: () => {
         const walking = ac.path.length > 0 && selected !== ac.a.id;
-        person(g, fx, fy, ac.a.look, ac.dir, walking ? Math.floor(now / 160) % 2 : 0, sit, sit ? now / 180 + ac.i : 0);
+        const day = new Date().getDay(); if (ac.lookDay !== day) { ac.look = lookFor(ac.a, day); ac.lookDay = day; }
+        person(g, fx, fy, ac.look, ac.dir, walking ? Math.floor(now / 160) % 2 : 0, sit, sit ? now / 180 + ac.i : 0, walking || sit ? 'none' : ac.look.pose);
         ac.hx = fx; ac.hy = fy - 22 * PX;
       } });
     }
