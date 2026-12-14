@@ -613,6 +613,12 @@ async function resumeSession() {
   } catch (e) { toast('서버 데이터를 불러오지 못해 이 기기 데이터로 시작해요'); }
   state.data.settings.tzOffset = localTzOffset();
   ctx.afterSave = (d) => cloud.saveState(d);
+  // 다른 기기에서 바뀐 내용 받기: 앱으로 돌아올 때 + 1분마다
+  const takeRemote = (data) => { adopt(data); state.data.settings.tzOffset = localTzOffset(); renderList?.(); refresh(); rerenderPanel(); };
+  cloud.onRemoteNewer((data) => { takeRemote(data); toast('다른 기기에서 바뀐 내용을 불러왔어요. 방금 바꾼 게 있다면 다시 해 주세요.'); });
+  const pull = () => cloud.pullIfNewer().then((r) => { if (r?.data) takeRemote(r.data); }).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
+  setInterval(() => { if (!document.hidden) pull(); }, 60000);
   save(); // 시간대 반영 + 서버에 데이터가 없던 경우 첫 업로드
   pushOn = !!(await cloud.pushSubscription().catch(() => null));
   startApp();

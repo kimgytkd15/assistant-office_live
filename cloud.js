@@ -38,11 +38,26 @@ const withoutPhotos = (d) => ({
   ...d,
   agentProfiles: Object.fromEntries(Object.entries(d.agentProfiles || {}).map(([k, v]) => [k, { ...v, photo: undefined, cutout: undefined, week: undefined }])),
 });
+// 여러 기기(PC·폰)를 같이 켜 두어도 오래된 기기가 새 내용을 덮어쓰지 않도록,
+// 마지막으로 맞춘 서버 시각(lastSynced)보다 서버가 더 새로우면 올리기 전에 서버 내용을 먼저 받는다.
+let lastSynced = '';
+const newer = (t) => t && (!lastSynced || Date.parse(t) > Date.parse(lastSynced));
 export async function loadState() {
   const { data, error } = await sb.from('user_state').select('data, updated_at').maybeSingle();
   if (error) throw error;
+  if (data?.updated_at) lastSynced = data.updated_at;
   return data;
 }
+// 서버가 더 새로우면 그 데이터를 돌려줌 (올릴 내용이 남아 있으면 먼저 올림)
+export async function pullIfNewer() {
+  if (!userId) return null;
+  if (pending) { await flush(); return null; }
+  const { data, error } = await sb.from('user_state').select('updated_at').maybeSingle();
+  if (error || !newer(data?.updated_at)) return null;
+  return loadState();
+}
+let onRemote = null;
+export function onRemoteNewer(cb) { onRemote = cb; }
 let timer = null, pending = null, userId = null;
 export function setUser(id) { userId = id; }
 export function saveState(data) {
@@ -52,8 +67,12 @@ export function saveState(data) {
 export async function flush() {
   if (!pending || !userId) return;
   const d = pending; pending = null;
-  const { error } = await sb.from('user_state').upsert({ user_id: userId, data: withoutPhotos(d), updated_at: new Date().toISOString() });
-  if (error) { console.warn('sync failed', error.message); pending = pending || d; }
+  // 다른 기기가 그 사이에 바꿨으면 덮어쓰지 않고 그 내용을 받아 옴
+  const { data: cur } = await sb.from('user_state').select('updated_at').maybeSingle();
+  if (newer(cur?.updated_at) && onRemote) { const r = await loadState().catch(() => null); if (r?.data) { onRemote(r.data); return; } }
+  const at = new Date().toISOString();
+  const { error } = await sb.from('user_state').upsert({ user_id: userId, data: withoutPhotos(d), updated_at: at });
+  if (error) { console.warn('sync failed', error.message); pending = pending || d; } else lastSynced = at;
 }
 addEventListener('pagehide', () => { if (pending) flush(); });
 
