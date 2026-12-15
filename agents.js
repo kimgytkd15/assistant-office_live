@@ -437,8 +437,14 @@ export function dialogueFor(a, name) {
 // 요일별 사진(week[0~6], 0=일)이 있으면 그날은 그 사진. 배경 없는 사진(cutout)이 없으면 대화창은 도트 캐릭터로
 // 설정의 '직원 사진 숨기기' (이 기기에만 적용) — 켜면 어디서나 사진 대신 도트 캐릭터
 export const photosHidden = () => localStorage.getItem('hidePhotos') === '1';
+// 그 요일에 보일 사진. 직접 넣은 요일 사진이 없으면 가진 사진(기본 → 요일 사진)을 월요일부터 차례로 돌려 씀 (복사하지 않아 저장 공간을 더 쓰지 않음)
+export function dayPhoto(pr, day) {
+  const own = pr.week?.[day]; if (own) return own;
+  const pool = [...(pr.photo ? [{ photo: pr.photo, cutout: pr.cutout }] : []), ...[1, 2, 3, 4, 5, 6, 0].map((d) => pr.week?.[d]).filter((w) => w?.photo)];
+  return pool.length > 1 ? pool[((day + 6) % 7) % pool.length] : pool[0];
+}
 export const profile = (a) => {
-  const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[new Date().getDay()];
+  const pr = state.data.agentProfiles[a.id] || {}, w = dayPhoto(pr, new Date().getDay());
   if (photosHidden()) return { name: pr.name || a.name, photo: '', cutout: '' };
   return { name: pr.name || a.name, photo: w?.photo || pr.photo || '', cutout: w?.photo || w?.cutout ? (w.cutout || '') : (pr.cutout || '') };
 };

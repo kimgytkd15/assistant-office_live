@@ -3,7 +3,7 @@ import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
-import { AGENTS, DEPTS, agentById, profile, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather, editable, editBtn, bindEdit, resetEdit } from './agents.js';
+import { AGENTS, DEPTS, agentById, profile, dayPhoto, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather, editable, editBtn, bindEdit, resetEdit } from './agents.js';
 import { computeAlarms, applyAck, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
@@ -108,9 +108,9 @@ function renderPanelHead(a, editing) {
       <div class="inline"><button class="btn btn-small btn-primary" id="name-save">저장</button>
       <button class="btn btn-small btn-ghost" id="photo-del" ${p.photo ? '' : 'hidden'}>사진 삭제</button>
       <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div>
-      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (그 요일에만 보여요 · 배경 없는 PNG면 대화창에도)</div>
-        <div class="week-slots">${DOW.map((d, i) => { const w = state.data.agentProfiles[a.id]?.week?.[i];
-          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div>`}</div>`;
+      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (배경 없는 PNG면 대화창에도 · 흐린 칸은 가진 사진으로 자동으로 채운 요일이에요. 누르면 바꿀 수 있어요)</div>
+        <div class="week-slots">${DOW.map((d, i) => { const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[i], au = w ? null : dayPhoto(pr, i);
+          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : au?.photo ? `<img class="auto" src="${au.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div>`}</div>`;
   const prof = () => (state.data.agentProfiles[a.id] ||= {});
   if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;

@@ -458,3 +458,4 @@ li.ed-form { display: flex; flex-direction: column; gap: 6px; padding: 10px !imp
 .week-list .evs > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .week-list .evs b { color: var(--accent); font-variant-numeric: tabular-nums; }
 .week-list .evs .done { opacity: .5; }
+.wslot img.auto { opacity: .5; }
