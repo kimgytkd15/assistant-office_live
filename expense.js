@@ -2,6 +2,7 @@
 // 폰의 '비서실 자동화' 앱이 카드·은행·알림톡 결제 알림을 서버 함수 ingest-expense로 보냄(비밀 토큰).
 // 저장을 누른 것만 가계부(state.data.money.expenses)에 들어감.
 import { $, $$, esc, uid, ymd, won, state, ctx, save, toast } from './core.js';
+import { guessCat } from './alarms.js';
 import * as cloud from './cloud.js';
 
 const FN_URL = (window.OFFICE_CONFIG?.SUPABASE_URL || '') + '/functions/v1/ingest-expense';
@@ -19,11 +20,6 @@ export async function loadPending() {
   const { data, error } = await cloud.sb.from('pending_expenses').select('*').eq('status', 'new').order('created_at', { ascending: false }).limit(50);
   if (!error) state.pendingExpenses = data || [];
 }
-
-// 사용처로 분류 추측
-const CAT_RULES = [['식비', /카페|커피|스타벅스|투썸|이디야|메가|배달|요기요|쿠팡이츠|식당|김밥|치킨|피자|버거|맥도날드|롯데리아|베이커리|파리바게뜨|뚜레쥬르/], ['교통', /택시|카카오T|티머니|버스|지하철|코레일|SRT|주유|GS칼텍스|SK에너지|S-OIL|주차/],
-  ['쇼핑', /쿠팡|11번가|G마켓|옥션|무신사|네이버페이|올리브영|다이소/], ['생활', /GS25|CU|세븐일레븐|이마트|홈플러스|롯데마트|약국|병원|마트/]];
-const guessCat = (m) => (CAT_RULES.find(([, re]) => re.test(m)) || ['기타'])[0];
 
 async function decide(p, status) {
   if (state.mode !== 'demo') {

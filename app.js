@@ -3,8 +3,8 @@ import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
-import { AGENTS, DEPTS, agentById, profile, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather } from './agents.js';
-import { computeAlarms, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
+import { AGENTS, DEPTS, agentById, profile, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather, editable, editBtn, bindEdit, resetEdit } from './agents.js';
+import { computeAlarms, applyAck, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
@@ -16,9 +16,9 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: openMe, onInteract: (t) => (t.type === 'staff' ? talkTo(t.id) : talk.device(t)),
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: () => (panelOpen() ? closeAgent() : openMe()), onInteract: (t) => (t.type === 'staff' ? talkTo(t.id) : talk.device(t)),
     meName: () => '사장님',
-    onEmpty: () => { if (!$('#vn').hidden) endScript(); } });   // 대화창 밖 사무실을 탭하면 닫기
+    onEmpty: () => { if (!$('#vn').hidden) endScript(); if (panelOpen()) closeAgent(); } });   // 창 밖 사무실을 탭하면 대화창·업무창 닫기
   buildDialog();
   talk = createTalk({ office, go: (sc, o) => (sc.length ? runScript(sc, o) : endScript()), openAgent: (id) => { endScript(); openAgent(id); }, openMe: () => { endScript(); openMe(); } });
   const b = document.createElement('button'); b.className = 'office-brief'; b.textContent = '📋'; b.title = '브리핑'; b.setAttribute('aria-label', '브리핑'); b.onclick = startBriefing;
@@ -83,7 +83,7 @@ function openMe() {
 // ================= 비서 패널 =================
 function openAgent(id) {
   const a = agentById(id);
-  state.selected = id; office?.select(id); touchBond(id);
+  state.selected = id; office?.select(id); touchBond(id); resetEdit();
   if (mobile()) showView('office');
   renderPanelHead(a, false);
   $('#agent-panel').hidden = false;
@@ -133,6 +133,11 @@ function renderPanelHead(a, editing) {
   };
   $('#edit-cancel').onclick = () => renderPanelHead(a, false);
 }
+const panelOpen = () => !$('#agent-panel').hidden;
+// 업무창·내 정보창이 열려 있을 때 창 밖(직원 목록·이동 버튼·하단 메뉴)을 눌러도 닫기. 지도는 끌기와 구분해야 해서 office.js의 탭(onEmpty)으로 처리
+document.addEventListener('pointerdown', (e) => {
+  if (panelOpen() && e.target.closest('.office-wrap, .bottom-nav') && !e.target.closest('#agent-panel, .office-canvas')) closeAgent();
+}, true);
 function closeAgent() {
   state.selected = null; office?.select(null); $('#agent-panel').hidden = true;
 }
@@ -175,6 +180,7 @@ function buildDialog() {
     if (ch) return choose(+ch.dataset.ch);
     if (act === 'chat') { const id = dlg.id; return talkTo(id); }
     if (act === 'work') { const id = dlg.id; endScript(); return openAgent(id); }
+    if (act === 'ack') { const id = dlg.alarm; endScript(); return ackAlarm(id); }
     if (act === 'close' || act === 'skip') return endScript();
     advance();
   };
@@ -197,9 +203,9 @@ function speaker(id) {
   }
   $('.vn-name', el).innerHTML = `${esc(p.name)} ${heartsHTML(id)}`; $('.vn-name', el).style.setProperty('--c', a.color);
 }
-function runScript(script, { kind = 'talk', id = null, onEnd = null } = {}) {
+function runScript(script, { kind = 'talk', id = null, onEnd = null, alarm = null } = {}) {
   closeAgent();
-  Object.assign(dlg, { script, i: 0, id, kind, onEnd });
+  Object.assign(dlg, { script, i: 0, id, kind, onEnd, alarm });
   const el = $('#vn'); el.hidden = false; $('.vn-portrait', el).dataset.id = '';
   $('.vn-skip', el).hidden = kind === 'talk' || kind === 'chat';
   office?.lock(true);
@@ -217,6 +223,7 @@ function typeLine() {
   speaker(line.id); if (dlg.kind !== 'talk') office?.select(line.id);
   dlg.full = line.text; let n = 0; t.textContent = '';
   $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true; $('.vn-choices', el).hidden = true;
+  if (dlg.kind === 'alert') showAlertActs(el);
   if (dlg.kind === 'talk' && !line.choices) showTalkActs(el);   // 직원 대화는 첫 줄부터 버튼을 보여 줌
   clearInterval(dlg.typing);
   dlg.typing = setInterval(() => { t.textContent = dlg.full.slice(0, ++n); if (n >= dlg.full.length) finishLine(); }, 26);
@@ -232,11 +239,17 @@ function finishLine() {
   }
   $('.vn-next', el).hidden = last; acts.hidden = !last;
   if (dlg.kind === 'talk') return showTalkActs(el);
+  if (dlg.kind === 'alert') return showAlertActs(el);
   if (last) acts.innerHTML = dlg.kind === 'chat'
     ? `${dlg.id ? '<button class="vn-btn" data-act="chat">💬 더 이야기하기</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">닫기</button>`
     : dlg.kind === 'talk'
     ? '<button class="vn-btn" data-act="chat">💬 대화하기</button><button class="vn-btn ghost" data-act="work">📋 업무 보기</button><button class="vn-btn ghost" data-act="close">닫기</button>'
     : `${dlg.id ? '<button class="vn-btn" data-act="work">📋 자세히</button>' : ''}<button class="vn-btn ${dlg.id ? 'ghost' : ''}" data-act="close">${dlg.kind === 'briefing' ? '브리핑 끝' : '확인'}</button>`;
+}
+// 알림: 확인 = 체크까지, 닫기 = 그냥 닫기 (폰 알림의 버튼과 같은 뜻)
+function showAlertActs(el) {
+  const acts = $('.vn-actions', el); acts.hidden = false;
+  acts.innerHTML = '<button class="vn-btn" data-act="ack">✅ 확인</button><button class="vn-btn ghost" data-act="work">📋 자세히</button><button class="vn-btn ghost" data-act="close">닫기</button>';
 }
 function showTalkActs(el) {
   const acts = $('.vn-actions', el); acts.hidden = false;
@@ -287,7 +300,7 @@ async function alertScene(a) {
     if (dlg.kind === 'briefing') { await new Promise((r) => setTimeout(r, 2000)); alertQueue.unshift(x); continue; }
     endScript(); closeAgent();
     await office?.alertWalk(id);
-    await new Promise((res) => runScript([{ id, text: x.title }, ...(x.body ? [{ id, text: x.body }] : [])], { kind: 'alert', id, onEnd: () => { office?.alertEnd(id); res(); } }));
+    await new Promise((res) => runScript([{ id, text: x.title }, ...(x.body ? [{ id, text: x.body }] : [])], { kind: 'alert', id, alarm: x.id, onEnd: () => { office?.alertEnd(id); res(); } }));
   }
   alertBusy = false;
 }
@@ -322,15 +335,16 @@ function renderList() {
   $('#items').innerHTML = lists[state.tab].map((i) => {
     const src = agentById(i.source);
     const due = i.due ? (isOverdue(i) ? `<span class="tag overdue">마감 지남 ${esc(i.due)}</span>` : i.due === today ? '<span class="tag due-today">오늘 마감</span>' : `<span class="tag">~${esc(i.due)}</span>`) : '';
-    return `<li class="item ${i.done ? 'done' : ''}">
+    return editable('it', i.id, i, `<li class="item ${i.done ? 'done' : ''}">
       <input type="checkbox" ${i.done ? 'checked' : ''} data-id="${i.id}" aria-label="완료" />
       <div class="main"><div class="t">${esc(i.title)}</div><div class="meta">
         ${i.priority === 'high' ? '<span class="tag high">중요</span>' : ''}${due}
         ${src ? `<span class="tag src" style="background:${src.color}">${esc(profile(src).name)}</span>` : ''}
         ${i.note ? `<span>${esc(i.note.slice(0, 40))}</span>` : ''}
         ${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">열기 ↗</a>` : ''}</div></div>
-      <button class="del" data-del="${i.id}" aria-label="삭제">🗑</button></li>`;
+      ${editBtn('it', i.id)}<button class="del" data-del="${i.id}" aria-label="삭제">🗑</button></li>`);
   }).join('') || `<li class="empty">${{ todo: '해야 할 일이 없어요', review: '확인해 줄 일이 없어요', done: '완료한 항목이 없어요' }[state.tab]}</li>`;
+  bindEdit($('#items'), 'it', (id) => items.find((x) => x.id === id), { redraw: renderList, done: () => { save(); renderList(); refresh(); rerenderPanel(); } });
 }
 $('#items').addEventListener('change', (e) => { if (e.target.dataset.id) toggleItem(e.target.dataset.id); });
 $('#items').addEventListener('click', (e) => {
@@ -466,10 +480,21 @@ async function notify(a, force = false) {
   if (!document.hidden && office) alertScene(a); else toast(a.title);
   if (pushOn && !force) return; // 서버 푸시가 같은 알림을 보냄
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body: a.body, tag: a.id, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', data: { url: './' } };
-  try { const reg = await navigator.serviceWorker?.ready; if (reg) return reg.showNotification(a.title, opts); } catch { /* fallthrough */ }
+  const opts = { body: a.body, tag: a.id, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', data: { url: './', id: a.id } };
+  const actions = [{ action: 'ok', title: '확인' }, { action: 'close', title: '닫기' }];   // 버튼 처리는 sw.js
+  try { const reg = await navigator.serviceWorker?.ready; if (reg) return reg.showNotification(a.title, { ...opts, actions }); } catch { /* fallthrough */ }
   new Notification(a.title, opts);
 }
+// 알림 확인 → 해당 항목 체크 (루틴·피부관리·납부, 그 밖의 알림은 '확인함'으로만 표시)
+function ackAlarm(id) {
+  if (!state.data || !applyAck(state.data, id, ymd())) return;
+  save(); refresh(); rerenderPanel(); toast('확인했어요 ✅');
+}
+let pullNow = null;   // 로그인하면 서버 내용을 바로 받아 오는 함수
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (e.data?.type === 'ack') ackAlarm(e.data.id);
+  if (e.data?.type === 'acked') { pullNow?.(); if (state.mode === 'google') loadPending().then(() => { refresh(); rerenderPanel(); }).catch(() => {}); }
+});
 function checkAlarms() {
   const now = Date.now(); const f = state.data.fired;
   if (f.date !== ymd()) { f.date = ymd(); f.ids = []; }
@@ -514,14 +539,16 @@ ctx.loadCalendar = async () => {
   if (state.mode !== 'google') return;
   state.eventError = '';
   try {
-    const s = new Date(); s.setHours(0, 0, 0, 0); const e = new Date(s); e.setDate(e.getDate() + 1);
-    const d = await gfetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${s.toISOString()}&timeMax=${e.toISOString()}`);
-    state.events = (d.items || []).filter((x) => x.status !== 'cancelled').map((x) => {
+    const day = new Date(); day.setHours(0, 0, 0, 0); const next = new Date(day); next.setDate(next.getDate() + 1);
+    const s = new Date(day); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); const e = new Date(s); e.setDate(e.getDate() + 7);   // 이번 주 월~일
+    const d = await gfetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${s.toISOString()}&timeMax=${e.toISOString()}`);
+    state.weekEvents = (d.items || []).filter((x) => x.status !== 'cancelled').map((x) => {
       const allDay = !x.start.dateTime;
       const st = allDay ? new Date(x.start.date + 'T00:00') : new Date(x.start.dateTime);
       const en = allDay ? new Date(x.end.date + 'T00:00') : new Date(x.end.dateTime);
       return { id: x.id, title: x.summary || '(제목 없음)', start: +st, end: +en, allDay, location: x.location || '', link: x.htmlLink };
     });
+    state.events = state.weekEvents.filter((x) => x.start < +next && (x.end > +day || x.start >= +day));   // 오늘 것만: 알림·다른 직원들이 씀
   } catch (e) { state.eventError = `일정을 불러오지 못했어요: ${e.message}`; }
   state.eventsLoaded = true; refresh();
 };
@@ -540,6 +567,10 @@ function loadDemo() {
     { id: 'demo3', title: '헬스장', start: at(19, 0), end: at(20, 0), location: '' },
     { id: 'demo4', title: '저녁 독서', start: at(22, 0), end: at(23, 0), location: '' },
   ];
+  const mon = new Date(); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const other = (i, h, title) => { const d = new Date(mon); d.setDate(d.getDate() + i); d.setHours(h, 0, 0, 0); return { id: 'demow' + i, title, start: +d, end: +d + 36e5, location: '' }; };
+  state.weekEvents = [other(0, 10, '주간 회의'), other(2, 15, '디자인 리뷰'), other(3, 11, '치과'), other(4, 18, '저녁 약속'), other(5, 10, '등산')]
+    .filter((e) => ymd(new Date(e.start)) !== ymd()).concat(state.events).sort((a, b) => a.start - b.start);
   state.mailsLoaded = state.eventsLoaded = true;
   loadDev(); loadPending(); loadHealth();
   const d = state.data;
@@ -566,7 +597,7 @@ function showView(v) {
   document.body.dataset.view = v;
   $$('.bottom-nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
 }
-$$('.bottom-nav button[data-view]').forEach((b) => b.onclick = () => (b.dataset.view === 'settings' ? openSettings() : showView(b.dataset.view)));
+$$('.bottom-nav button[data-view]').forEach((b) => b.onclick = () => (b.dataset.view === 'settings' ? openSettings() : (b.dataset.view === 'office' && $('#vn') && !$('#vn').hidden && endScript(), showView(b.dataset.view))));
 
 // ================= 시작 =================
 let started = false;
@@ -574,6 +605,8 @@ function startApp() {
   if (started) return; started = true;
   $('#login').hidden = true; $('#app').hidden = false; showView('office');
   buildOffice(); renderList(); refresh();  setInterval(refresh, 30000); setInterval(checkAlarms, 20000); setTimeout(checkAlarms, 1500);
+  const ack = new URLSearchParams(location.search).get('ack');   // 앱이 꺼진 상태에서 알림의 확인을 눌러 열린 경우
+  if (ack) { history.replaceState(null, '', location.pathname); ackAlarm(ack); }
   const h = new Date().getHours();
   setTimeout(() => say('tasks', h < 12 ? '좋은 아침이에요! ☀️' : h < 18 ? '오후도 힘내세요!' : '오늘 하루 수고 많으셨어요'), 600);
   // 출근일 아침(6~12시) 첫 실행이면 아침 브리핑 자동 시작
@@ -585,7 +618,7 @@ function startApp() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) loadPending().then(() => { refresh(); rerenderPanel(); }).catch(() => {}); });
   }
 }
-Object.assign(ctx, { addItem, toggleItem, say, refresh, rerenderPanel, startBriefing, openAgent });
+Object.assign(ctx, { addItem, toggleItem, say, refresh, rerenderPanel, renderList, ackAlarm, startBriefing, openAgent });
 
 // 로그인 버튼 → Google(Supabase Auth)로 이동 → 돌아오면 resumeSession()이 이어서 처리
 $('#btn-google').onclick = async () => {
@@ -623,6 +656,7 @@ async function resumeSession() {
   const takeRemote = (data) => { adopt(data); state.data.settings.tzOffset = localTzOffset(); renderList?.(); refresh(); rerenderPanel(); };
   cloud.onRemoteNewer((data) => { takeRemote(data); toast('다른 기기에서 바뀐 내용을 불러왔어요. 방금 바꾼 게 있다면 다시 해 주세요.'); });
   const pull = () => cloud.pullIfNewer().then((r) => { if (r?.data) takeRemote(r.data); }).catch(() => {});
+  pullNow = pull;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   setInterval(() => { if (!document.hidden) pull(); }, 60000);
   save(); // 시간대 반영 + 서버에 데이터가 없던 경우 첫 업로드

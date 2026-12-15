@@ -104,8 +104,44 @@ export function computeAlarms(data, events, nowMs = Date.now(), off = localTzOff
   const rt = data.routines || {};
   for (const [name, t] of Object.entries(rt.alarms || {})) {
     if (!t || !(rt.list || []).includes(name)) continue;
-    out.push({ id: `rt:${name}:${key}`, at: atTz(key, t, off), agent: 'routine', title: `🌿 루틴 시간이에요: ${name}`, body: '끝내면 소라 창에서 체크해 주세요.' });
+    out.push({ id: `rt:${name}:${key}`, at: atTz(key, t, off), agent: 'routine', title: `🌿 루틴 시간이에요: ${name}`, body: '끝냈으면 확인을 눌러 주세요. 소라가 체크해 둘게요.' });
   }
 
   return out.sort((a, b) => a.at - b.at);
 }
+
+// 알림에서 '확인'을 눌렀을 때: 알림 id에 맞는 항목을 체크한다. 앱과 서버(ack-alarm 함수)가 같이 씀.
+// id 끝 10글자는 알림 날짜. today(현지 날짜)와 다르면 매일 초기화되는 항목은 건드리지 않음. 바뀐 게 있으면 true
+export function applyAck(data, id, today) {
+  const date = String(id).slice(-10), kind = String(id).split(':')[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  if (kind === 'fixed') {   // 납부: 그 달을 '냈음'으로
+    const f = ((data.money && data.money.fixed) || []).find((x) => String(x.id) === id.slice(6, -11));
+    if (f) f.paid = date.slice(0, 7);
+    if (date !== today) return !!f;
+  }
+  if (date !== today) return false;
+  if (kind === 'rt') {
+    const r = data.routines, name = id.slice(3, -11);
+    if (r && (r.list || []).includes(name)) {
+      if (r.date !== today) { r.date = today; r.checked = []; }
+      if (!r.checked.includes(name)) r.checked = [...r.checked, name];
+    }
+  }
+  const part = /^skin-(am|noon|pm)$/.exec(kind)?.[1];
+  if (part && data.skin) {
+    const sk = data.skin, wd = new Date(date + 'T00:00:00Z').getUTCDay();
+    if (sk.done?.date !== today) sk.done = { date: today, ids: [] };
+    const ids = (sk[part] || []).map((x) => `${part}:${x}`);
+    if (part === 'pm') ids.push(...(sk.weekly || []).filter((w) => (w.days || []).includes(wd)).map((w) => 'sp:' + w.name));   // 저녁 알림에 같이 안내한 스페셜 케어
+    sk.done.ids = [...new Set([...sk.done.ids, ...ids])];
+  }
+  if (data.acked?.date !== today) data.acked = { date: today, ids: [] };
+  if (!data.acked.ids.includes(id)) data.acked.ids.push(id);
+  return true;
+}
+
+// 사용처로 지출 분류 추측 (앱의 '확인 대기'와 서버의 알림 '확인'이 같이 씀)
+const CAT_RULES = [['식비', /카페|커피|스타벅스|투썸|이디야|메가|배달|요기요|쿠팡이츠|식당|김밥|치킨|피자|버거|맥도날드|롯데리아|베이커리|파리바게뜨|뚜레쥬르/], ['교통', /택시|카카오T|티머니|버스|지하철|코레일|SRT|주유|GS칼텍스|SK에너지|S-OIL|주차/],
+  ['쇼핑', /쿠팡|11번가|G마켓|옥션|무신사|네이버페이|올리브영|다이소/], ['생활', /GS25|CU|세븐일레븐|이마트|홈플러스|롯데마트|약국|병원|마트/]];
+export const guessCat = (m) => (CAT_RULES.find(([, re]) => re.test(m)) || ['기타'])[0];

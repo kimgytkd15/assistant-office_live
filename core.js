@@ -28,7 +28,7 @@ export function notice(msg) {
 export const state = {
   mode: null, user: null, token: null, data: null,
   mails: [], mailsLoaded: false, mailError: '',
-  events: [], eventsLoaded: false, eventError: '',
+  events: [], weekEvents: [], eventsLoaded: false, eventError: '',
   weather: null,
   tab: 'todo', selected: null,
 };
@@ -36,7 +36,7 @@ export const state = {
 // app.js가 채워 넣는 공용 동작 (순환 import 방지)
 export const ctx = {
   afterSave: null,
-  addItem: () => {}, toggleItem: () => {}, say: () => {}, refresh: () => {}, rerenderPanel: () => {},
+  addItem: () => {}, toggleItem: () => {}, say: () => {}, ackAlarm: () => {}, renderList: () => {}, refresh: () => {}, rerenderPanel: () => {},
   loadMail: async () => {}, loadCalendar: async () => {},
 };
 
@@ -89,11 +89,11 @@ export function save() {
 // 서버에서 받은 데이터로 교체 (이 기기의 사진은 유지)
 export function adopt(remote) {
   // 사진은 서버에 올리지 않으므로, 서버 데이터로 바꿀 때 이 기기의 사진을 옮겨 담는다
-  const photos = Object.entries(state.data?.agentProfiles || {}).filter(([, v]) => v?.photo || v?.cutout);
+  const photos = Object.entries(state.data?.agentProfiles || {}).filter(([, v]) => v?.photo || v?.cutout || v?.week);
   const base = defaultData();
   const d = { ...base, ...remote, settings: { ...base.settings, ...(remote.settings || {}) } };
   d.agentProfiles = { ...(d.agentProfiles || {}) };
-  for (const [k, v] of photos) d.agentProfiles[k] = { ...(d.agentProfiles[k] || {}), ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }) };
+  for (const [k, v] of photos) d.agentProfiles[k] = { ...(d.agentProfiles[k] || {}), ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }) };
   const today = ymd();
   if (d.routines.date !== today) { d.routines.date = today; d.routines.checked = []; }
   if (d.commute.prepDone.date !== today) d.commute.prepDone = { date: today, checked: [] };

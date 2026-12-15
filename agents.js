@@ -1,6 +1,7 @@
 // 비서 정의 + 각 비서 정보 패널
 import { $, $$, esc, uid, ymd, hhmm, won, state, ctx, save, toast, defaultSkin } from './core.js';
 import { computeAlarms, offsetLabel, DEFAULT_SETTINGS } from './alarms.js';
+import { naverLink, geocode, hereNow } from './maps.js';
 import { spritePortrait } from './office.js';
 import { exerciseOf, autoLine } from './health.js';
 import { heartsHTML } from './bond.js';
@@ -48,6 +49,66 @@ function editTarget(key) {
   const arr = (s[key] ||= []);
   return { arr, get: (i) => arr[i], set: (i, v) => { arr[i] = v; }, make: (v) => v,
     rename: (o, n) => { s.done.ids = s.done.ids.map((x) => (x === key + ':' + o ? key + ':' + n : x)); } };
+}
+// ---------- 입력한 항목 고치기 (✏️ → 그 자리에서 칸으로 바뀜 → 저장/취소) ----------
+// 종류(kind)마다 칸 정의: { k: 키, label, type: text|number|date|textarea|select, options, required, min, max, get(항목), set(값) }
+export const MONEY_CATS = ['식비', '교통', '쇼핑', '생활', '고정지출', '기타'];
+const dayField = (k, label) => ({ k, label, type: 'date', get: (v) => (v[k] ? '2000-' + v[k] : ''), set: (x) => (x ? x.slice(5) : '') });
+const FIELDS = {
+  ex: [{ k: 'date', label: '날짜', type: 'date', required: true }, { k: 'amount', label: '금액', type: 'number', required: true }, { k: 'cat', label: '분류', type: 'select', options: MONEY_CATS }, { k: 'memo', label: '메모' }],
+  fx: [{ k: 'name', label: '이름', required: true }, { k: 'day', label: '납부일', type: 'number', min: 1, max: 31, required: true }, { k: 'amount', label: '금액', type: 'number', min: 0 }],
+  sh: [{ k: 'text', label: '살 것', required: true, wide: true }],
+  ct: [{ k: 'name', label: '이름', required: true }, { k: 'relation', label: '관계' }, dayField('birthday', '생일 (연도는 무시)'), dayField('anniversary', '기념일 (연도는 무시)'), { k: 'memo', label: '메모', wide: true }],
+  nt: [{ k: 'text', label: '메모', type: 'textarea', required: true, wide: true }],
+  mn: [{ k: 'title', label: '회의 이름', required: true, wide: true }, { k: 'text', label: '회의록', type: 'textarea', wide: true }],
+  pj: [{ k: 'name', label: '이름', required: true }, { k: 'due', label: '마감', type: 'date', set: (x) => x || null }],
+  pp: [{ k: 'name', label: '준비물', required: true, wide: true }],
+  it: [{ k: 'title', label: '제목', required: true, wide: true }, { k: 'type', label: '종류', type: 'select', options: [['todo', '할 일'], ['review', '확인 필요']] }, { k: 'priority', label: '중요도', type: 'select', options: [['high', '중요'], ['normal', '보통'], ['low', '낮음']] },
+    { k: 'due', label: '마감', type: 'date', set: (x) => x || null }, { k: 'note', label: '메모', wide: true }],
+};
+FIELDS.tk = FIELDS.it;   // 서연 창에서 고칠 때 (체크리스트 쪽과 동시에 열리지 않도록 이름만 다름)
+let editKey = '', editDraft = {};
+export const resetEdit = () => { editKey = ''; editDraft = {}; };
+export const editBtn = (kind, id) => `<button class="btn btn-small btn-ghost ed-btn" data-edit="${kind}:${esc(String(id))}" aria-label="수정" title="수정">✏️</button>`;
+// 고치는 중이면 입력 칸, 아니면 원래 줄
+export function editable(kind, id, v, row) {
+  if (editKey !== `${kind}:${id}`) return row;
+  return `<li class="col ed-form" data-ed-form="${kind}"><div class="ed-grid">${FIELDS[kind].map((f) => {
+    const val = String(editDraft[f.k] ?? (f.get ? f.get(v) : v[f.k]) ?? '');
+    const at = `class="field" data-k="${f.k}" aria-label="${f.label}"`;
+    const input = f.type === 'textarea' ? `<textarea ${at} rows="4">${esc(val)}</textarea>`
+      : f.type === 'select' ? `<select ${at}>${f.options.map((o) => { const [x, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(x)}"${x === val ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`
+      : `<input ${at} type="${f.type || 'text'}" value="${esc(val)}" />`;
+    return `<label${f.wide ? ' class="wide"' : ''}>${f.label}${input}</label>`;
+  }).join('')}</div><div class="inline end"><button class="btn btn-small btn-ghost" data-ed-no>취소</button><button class="btn btn-small btn-primary" data-ed-ok>저장</button></div></li>`;
+}
+// find(id) → 항목. commit(항목, 새 값, id)을 주지 않으면 항목에 그대로 덮어씀. redraw: 다시 그리기, done: 저장까지
+export function bindEdit(el, kind, find, { commit = (o, v) => { Object.assign(o, v); }, redraw = () => ctx.rerenderPanel(), done = changed } = {}) {
+  $$(`[data-edit^="${kind}:"]`, el).forEach((b) => b.onclick = (e) => {
+    e.stopPropagation(); editKey = b.dataset.edit; editDraft = {}; redraw();
+    $(`[data-ed-form="${kind}"] .field`, el)?.focus();
+  });
+  const form = $(`[data-ed-form="${kind}"]`, el); if (!form) return;
+  const id = editKey.slice(kind.length + 1), inputs = $$('[data-k]', form);
+  inputs.forEach((i) => { i.oninput = () => { editDraft[i.dataset.k] = i.value; }; });   // 화면이 다시 그려져도 쓰던 내용 유지
+  const submit = () => {
+    const out = {};
+    for (const f of FIELDS[kind]) {
+      let v = inputs.find((i) => i.dataset.k === f.k).value.trim();
+      if (f.required && !v) return toast(`'${f.label}' 칸을 채워 주세요`);
+      if (f.type === 'number') {
+        v = Number(v || 0);
+        if (!Number.isFinite(v) || (f.required && !v) || v < (f.min ?? -Infinity) || v > (f.max ?? Infinity)) return toast(f.max ? `'${f.label}' 칸은 ${f.min}~${f.max} 사이로 넣어 주세요` : `'${f.label}' 칸을 확인해 주세요`);
+      }
+      out[f.k] = f.set ? f.set(v) : v;
+    }
+    const o = find(id);
+    if (o && commit(o, out, id) === false) return;   // 겹치는 이름 등으로 저장하지 않음
+    resetEdit(); done(); toast('고쳤어요');
+  };
+  $('[data-ed-ok]', form).onclick = submit;
+  $('[data-ed-no]', form).onclick = () => { resetEdit(); redraw(); };
+  form.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } };
 }
 // 다시 그려도 펼친 편집 칸은 열린 채로 둠
 const openKeep = new Set();
@@ -421,9 +482,13 @@ function routineStatus() {
 }
 
 const nextAlarm = () => computeAlarms(state.data, state.events).find((a) => a.at > Date.now());
+const ackedToday = () => (state.data.acked?.date === ymd() ? state.data.acked.ids : []);
 const minsTo = (t) => Math.round((t - Date.now()) / 60000);
 const isWorkday = () => S().workdays.includes(new Date().getDay());
-const fixedGap = () => { const t = new Date().getDate(); const g = state.data.money.fixed.map((f) => (Number(f.day) - t + 31) % 31); return g.length ? Math.min(...g) : 99; };
+const billPaid = (f) => f.paid === monthKey();
+// 다음 납부까지 남은 날. 이번 달 것을 이미 냈으면 다음 달 납부일 기준
+const billGap = (f) => { const t = new Date().getDate(), g = (Number(f.day) - t + 31) % 31; return billPaid(f) && Number(f.day) >= t ? g + 31 : g; };
+const fixedGap = () => { const g = state.data.money.fixed.map(billGap); return g.length ? Math.min(...g) : 99; };
 
 const STATUS = {
   chief: () => { const u = AGENTS.filter((a) => a.id !== 'chief' && moodOf(a.id) === 'urgent').length; return u ? `급한 담당 ${u}곳` : '팀 전체 순조로움'; },
@@ -457,7 +522,7 @@ const BADGE = {
   commute: () => (isWorkday() && !todayLog().in && new Date().getHours() < 12 ? 1 : 0),
   route: () => (todayLog().in ? 0 : state.data.commute.prep.length - state.data.commute.prepDone.checked.length),
   money: () => pendingList().length,
-  bills: () => (fixedGap() <= 3 ? state.data.money.fixed.filter((f) => (Number(f.day) - new Date().getDate() + 31) % 31 <= 3).length : 0),
+  bills: () => (fixedGap() <= 3 ? state.data.money.fixed.filter((f) => billGap(f) <= 3).length : 0),
   shopping: () => state.data.money.shopping.filter((s) => !s.done).length,
   routine: () => state.data.routines.list.length - state.data.routines.checked.length,
   fitness: () => 0,
@@ -535,6 +600,22 @@ function bindSkin(el) {
   $$('[data-sktime]', el).forEach((inp) => inp.onchange = () => { s[inp.dataset.sktime + 'Time'] = inp.value; changed(); });
   $('#sk-rem', el).onchange = (e) => { s.remind = e.target.value === '1'; changed(); };
 }
+// 루나: 이번 주(월~일) 일정 한눈에
+function weekHTML() {
+  if (!state.eventsLoaded || state.eventError) return '';
+  const mon = new Date(); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
+  const days = [...Array(7)].map((_, i) => {
+    const d = new Date(mon); d.setDate(d.getDate() + i); const end = new Date(d); end.setDate(end.getDate() + 1);
+    return { d, ev: state.weekEvents.filter((e) => e.start < +end && (e.end > +d || e.start >= +d)) };
+  });
+  const left = state.weekEvents.filter((e) => e.end > Date.now()).length;
+  return `<h4>이번 주 일정 · 남은 일정 ${left}건</h4>
+    <ul class="week-list">${days.map(({ d, ev }) => { const k = ymd(d), t = ymd();
+      return `<li class="${k === t ? 'today' : k < t ? 'past' : ''}"><div class="wd"><b>${DOW_K[d.getDay()]}</b><span>${d.getMonth() + 1}/${d.getDate()}</span></div>
+        <div class="evs">${ev.map((e) => `<div class="${e.end < Date.now() ? 'done' : ''}"><b>${e.allDay ? '종일' : e.start < +d ? '이어짐' : hhmm(e.start)}</b> ${esc(e.title)}</div>`).join('') || '<span class="none">일정 없음</span>'}</div></li>`; }).join('')}</ul>`;
+}
+let moneyAll = false;      // 지원: 이번 달 지출 모두 보기
+const logDay = {};         // 운동·학습 시간 고치는 중인 날짜
 let commuteEditDay = '';   // 출퇴근 수정 칸을 연 채로 다시 그리기 위한 날짜
 export const RENDER = {
   // ---- 비서실장: 팀 전체 현황 + 아침 브리핑 ----
@@ -573,10 +654,11 @@ export const RENDER = {
     el.innerHTML = `
       <div class="say">${esc(FACTS.alerts().join(' '))}</div>
       <h4>오늘 알림</h4>
-      <ul class="row-list">${all.map((a) => `<li class="${a.at < now ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">오늘 알림 없음</li>'}</ul>
+      <ul class="row-list">${all.map((a) => `<li class="${a.at < now ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div>${ackedToday().includes(a.id) ? '<span>✅</span>' : a.at < now ? `<button class="btn btn-small" data-ack="${esc(a.id)}">확인</button>` : ''}</li>`).join('') || '<li class="empty">오늘 알림 없음</li>'}</ul>
       <h4>일정 기본 알림 시점</h4>
       <div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${s.alarmOffsets.includes(o) ? 'on' : ''}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>
       <div class="s muted">일정마다 따로 바꾸려면 일정 비서(${esc(profileName(agentById('calendar')))})에게 가 보세요. 폰 푸시는 ⚙️ 설정에서 켭니다.</div>`;
+    $$('[data-ack]', el).forEach((b) => b.onclick = () => ctx.ackAlarm(b.dataset.ack));
     $$('[data-off]', el).forEach((b) => b.onclick = () => {
       const o = +b.dataset.off, cur = new Set(S().alarmOffsets); cur.has(o) ? cur.delete(o) : cur.add(o);
       state.data.settings.alarmOffsets = [...cur].sort((x, y) => y - x); changed();
@@ -594,7 +676,9 @@ export const RENDER = {
         <textarea class="field memo" data-min="${esc(e.id)}" placeholder="결정 사항과 할 일을 적어 주세요. '-'로 시작하는 줄은 할 일로 보낼 수 있어요.">${esc(mins[e.id]?.text || '')}</textarea>
         <div class="inline"><button class="btn btn-small" data-send="${esc(e.id)}">'-' 줄을 할 일로</button></div></li></div>`).join('') || '<div class="empty">오늘은 회의가 없어요</div>'}
       <h4>지난 회의록</h4>
-      <ul class="row-list">${past.map(([, m]) => `<li><div class="time">${esc(m.date.slice(5))}</div><div class="main"><div class="t">${esc(m.title)}</div><div class="s">${esc(m.text.split('\n')[0])}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
+      <ul class="row-list">${past.map(([id, m]) => editable('mn', id, m, `<li><div class="time">${esc(m.date.slice(5))}</div><div class="main"><div class="t">${esc(m.title)}</div><div class="s">${esc(m.text.split('\n')[0])}</div></div>${editBtn('mn', id)}<button class="btn btn-small btn-ghost" data-mdel="${esc(id)}">✕</button></li>`)).join('') || '<li class="empty">없음</li>'}</ul>`;
+    bindEdit(el, 'mn', (id) => mins[id]);
+    $$('[data-mdel]', el).forEach((b) => b.onclick = () => { if (!confirm('이 회의록을 삭제할까요?')) return; delete mins[b.dataset.mdel]; changed(); });
     $$('[data-min]', el).forEach((t) => t.onchange = () => {
       const e = ev.find((x) => x.id === t.dataset.min); mins[e.id] = { title: e.title, date: ymd(new Date(e.start)), text: t.value }; save();
     });
@@ -610,24 +694,41 @@ export const RENDER = {
 
   // ---- 출근길 담당: 준비물·날씨·길 안내 ----
   route(el) {
-    const c = state.data.commute, s = S(), w = state.weather, route = s.home && s.office;
+    const c = state.data.commute, s = S(), w = state.weather, mode = s.mapMode || 'public';
+    // 네이버 지도는 주소가 아니라 좌표가 필요함. 주소를 바꾸면 좌표도 다시 잡음
+    const geo = { home: s.homeGeo?.q === s.home ? s.homeGeo : null, office: s.officeGeo?.q === s.office ? s.officeGeo : null }, route = geo.home && geo.office;
     const g = (o, d) => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=transit`;
-    const k = (o, d) => `https://map.kakao.com/?sName=${encodeURIComponent(o)}&eName=${encodeURIComponent(d)}`;
+    const H = { ...geo.home, name: '집' }, O = { ...geo.office, name: '회사' };
+    const place = (k, label) => `<li class="col"><div class="main"><div class="t">${label}</div><div class="s">${geo[k] ? `✅ ${esc(geo[k].label)}` : s[k] ? `주소: ${esc(s[k])}` : '⚙️ 설정에 주소를 넣거나, 그곳에 있을 때 지금 위치로 저장하세요'}</div></div>
+        <div class="inline">${s[k] ? `<button class="btn btn-small${geo[k] ? '' : ' btn-primary'}" data-geo="${k}">주소로 찾기</button>` : ''}<button class="btn btn-small btn-ghost" data-here="${k}">📍 지금 여기로 저장</button></div></li>`;
+    const places = `<ul class="row-list">${place('home', '🏠 집')}${place('office', '🏢 회사')}</ul>
+      <div class="s muted geo-note">'주소로 찾기'는 도로명과 건물 번호까지만(동·호수 제외) 무료 지도 서비스 OpenStreetMap에 보내 위치를 찾아요. 찾은 곳이 맞는지 확인해 주세요.</div>`;
     el.innerHTML = `
       <h4>오늘 날씨</h4>
       ${w ? `<div class="say">${esc(w.text)} <b>${w.temp}°</b> (최저 ${w.min}° / 최고 ${w.max}°) · 강수확률 ${w.rain}%${w.rain >= 50 ? '<br>☔ 우산 챙기세요!' : ''}</div><div class="s muted">${w.approx ? '마지막으로 확인한 위치 기준' : '현재 위치 기준'} · ${new Date(w.at).toTimeString().slice(0, 5)} <button class="btn btn-small" data-act="weather">↻ 새로고침</button></div>`
           : '<button class="btn btn-small" data-act="weather">📍 현재 위치 날씨 보기</button>'}
       <h4>출근 준비 체크 (매일 초기화)</h4>
-      <ul class="row-list check">${c.prep.map((t, i) => `
+      <ul class="row-list check">${c.prep.map((t, i) => editable('pp', i, { name: t }, `
         <li class="${c.prepDone.checked.includes(t) ? 'on' : ''}" data-p="${i}"><span>${c.prepDone.checked.includes(t) ? '✅' : '⬜'}</span>
-        <div class="main"><div class="t">${esc(t)}</div></div><button class="btn btn-small btn-ghost" data-pdel="${i}">✕</button></li>`).join('')}</ul>
+        <div class="main"><div class="t">${esc(t)}</div></div>${editBtn('pp', i)}<button class="btn btn-small btn-ghost" data-pdel="${i}">✕</button></li>`)).join('')}</ul>
       <div class="inline"><input class="field grow" id="prep-in" placeholder="준비물 추가" /><button class="btn btn-small" data-act="padd">추가</button></div>
       <h4>출퇴근 길 안내</h4>
-      ${route ? `<div class="inline">
-          <a class="btn btn-small" href="${k(s.home, s.office)}" target="_blank" rel="noopener">카카오맵 출근길</a>
-          <a class="btn btn-small" href="${k(s.office, s.home)}" target="_blank" rel="noopener">카카오맵 퇴근길</a>
-          <a class="btn btn-small btn-ghost" href="${g(s.home, s.office)}" target="_blank" rel="noopener">구글 지도</a></div>`
-        : '<div class="empty">⚙️ 설정에서 집·회사 주소를 넣으면 길 안내 버튼이 생겨요.</div>'}`;
+      ${route ? `<div class="chips">${[['public', '🚇 대중교통'], ['car', '🚗 자동차']].map(([m, t]) => `<button class="chip ${mode === m ? 'on' : ''}" data-mode="${m}">${t}</button>`).join('')}</div>
+        <div class="inline"><a class="btn btn-small btn-primary" ${naverLink(H, O, mode)}>네이버 지도 출근길</a>
+          <a class="btn btn-small btn-primary" ${naverLink(O, H, mode)}>네이버 지도 퇴근길</a></div>
+        <details class="cm-edit" data-keep="geo"><summary>📍 집·회사 위치 확인·다시 잡기</summary>${places}</details>`
+        : `<div class="s">네이버 지도로 길을 열려면 집·회사 위치를 한 번만 잡아 주세요.</div>${places}`}
+      ${s.home && s.office ? `<div class="inline"><a class="btn btn-small btn-ghost" href="${g(s.home, s.office)}" target="_blank" rel="noopener">구글 지도 출근길</a><a class="btn btn-small btn-ghost" href="${g(s.office, s.home)}" target="_blank" rel="noopener">구글 지도 퇴근길</a></div>` : ''}`;
+    keepOpen(el);
+    $$('[data-mode]', el).forEach((b) => b.onclick = () => { state.data.settings.mapMode = b.dataset.mode; changed(); });
+    const setGeo = async (b, k, get) => {
+      b.disabled = true; b.textContent = '찾는 중…';
+      const q = S()[k];
+      try { const p = await get(); state.data.settings[k + 'Geo'] = { ...p, q }; changed(); toast('위치를 저장했어요'); }
+      catch (e) { toast(e.message); ctx.rerenderPanel(); }
+    };
+    $$('[data-geo]', el).forEach((b) => b.onclick = () => setGeo(b, b.dataset.geo, () => geocode(s[b.dataset.geo])));
+    $$('[data-here]', el).forEach((b) => b.onclick = () => setGeo(b, b.dataset.here, hereNow));
     const act = (n, f) => { const b = $(`[data-act=${n}]`, el); if (b) b.onclick = f; };
     act('padd', () => { const v = $('#prep-in', el).value.trim(); if (v && !c.prep.includes(v)) { c.prep.push(v); changed(); } });
     act('weather', () => loadWeather());
@@ -636,17 +737,21 @@ export const RENDER = {
       const t = c.prep[+li.dataset.p]; const ch = c.prepDone.checked;
       c.prepDone.checked = ch.includes(t) ? ch.filter((x) => x !== t) : [...ch, t]; changed();
     });
-    $$('[data-pdel]', el).forEach((b) => b.onclick = () => { c.prep.splice(+b.dataset.pdel, 1); changed(); });
+    bindEdit(el, 'pp', (i) => ({ name: c.prep[+i] }), { commit: (o, v, i) => {
+      if (c.prep.some((x, j) => j !== +i && x === v.name)) { toast('같은 준비물이 이미 있어요'); return false; }
+      c.prepDone.checked = c.prepDone.checked.map((x) => (x === o.name ? v.name : x)); c.prep[+i] = v.name;
+    } });
+    $$('[data-pdel]', el).forEach((b) => b.onclick = () => { resetEdit(); c.prep.splice(+b.dataset.pdel, 1); changed(); });
   },
 
   // ---- 납부 담당: 고정지출 ----
   bills(el) {
-    const m = state.data.money, today = new Date().getDate();
-    const list = [...m.fixed].map((f) => ({ ...f, gap: (Number(f.day) - today + 31) % 31 })).sort((a, b) => a.gap - b.gap);
+    const m = state.data.money;
+    const list = [...m.fixed].map((f) => ({ ...f, gap: billGap(f) })).sort((a, b) => a.gap - b.gap);
     el.innerHTML = `
       <div class="say">${esc(FACTS.bills().join(' '))}</div>
       <h4>고정지출 (납부일 오전 9시에 알림)</h4>
-      <ul class="row-list">${list.map((f) => `<li><div class="time">${f.day}일</div><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${f.amount ? won(f.amount) + ' · ' : ''}${f.gap === 0 ? '<b style="color:var(--danger)">오늘</b>' : `${f.gap}일 뒤`}</div></div><button class="btn btn-small btn-ghost" data-fdel="${f.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+      <ul class="row-list">${list.map((f) => editable('fx', f.id, f, `<li><div class="time">${f.day}일</div><div class="main"><div class="t">${esc(f.name)}</div><div class="s">${f.amount ? won(f.amount) + ' · ' : ''}${f.gap === 0 ? '<b style="color:var(--danger)">오늘</b>' : `${f.gap}일 뒤`}${billPaid(f) ? ' · ✅ 이번 달 냄' : ''}</div></div><button class="btn btn-small" data-fpaid="${f.id}">${billPaid(f) ? '취소' : '냈어요'}</button>${editBtn('fx', f.id)}<button class="btn btn-small btn-ghost" data-fdel="${f.id}">✕</button></li>`)).join('') || '<li class="empty">없음</li>'}</ul>
       <div class="inline"><input class="field grow" id="fx-name" placeholder="예: 월세, 통신비" /><input class="field" style="width:64px" type="number" min="1" max="31" id="fx-day" placeholder="일" />
         <input class="field" style="width:100px" type="number" id="fx-amt" placeholder="금액" /><button class="btn btn-small" data-act="fx">추가</button></div>`;
     $('[data-act=fx]', el).onclick = () => {
@@ -654,6 +759,8 @@ export const RENDER = {
       if (!name || !(day >= 1 && day <= 31)) return toast('이름과 납부일(1~31)을 입력해 주세요');
       m.fixed.push({ id: uid(), name, day, amount: Number($('#fx-amt', el).value) || 0 }); changed();
     };
+    $$('[data-fpaid]', el).forEach((b) => b.onclick = () => { const f = m.fixed.find((x) => x.id === b.dataset.fpaid); f.paid = billPaid(f) ? '' : monthKey(); changed(); });
+    bindEdit(el, 'fx', (id) => m.fixed.find((x) => x.id === id));
     $$('[data-fdel]', el).forEach((b) => b.onclick = () => { m.fixed = m.fixed.filter((x) => x.id !== b.dataset.fdel); changed(); });
   },
 
@@ -662,7 +769,7 @@ export const RENDER = {
     const m = state.data.money;
     el.innerHTML = `
       <div class="say">${esc(FACTS.shopping().join(' '))}</div>
-      <ul class="row-list check">${m.shopping.map((s) => `<li class="${s.done ? 'on' : ''}" data-sh="${s.id}"><span>${s.done ? '✅' : '⬜'}</span><div class="main"><div class="t">${esc(s.text)}</div></div><button class="btn btn-small btn-ghost" data-shdel="${s.id}">✕</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>
+      <ul class="row-list check">${m.shopping.map((s) => editable('sh', s.id, s, `<li class="${s.done ? 'on' : ''}" data-sh="${s.id}"><span>${s.done ? '✅' : '⬜'}</span><div class="main"><div class="t">${esc(s.text)}</div></div>${editBtn('sh', s.id)}<button class="btn btn-small btn-ghost" data-shdel="${s.id}">✕</button></li>`)).join('') || '<li class="empty">없음</li>'}</ul>
       <div class="inline"><input class="field grow" id="sh-in" placeholder="살 것" /><button class="btn btn-small" data-act="sh">추가</button>
       <button class="btn btn-small btn-ghost" data-act="clear">산 것 지우기</button></div>`;
     $('[data-act=sh]', el).onclick = () => { const t = $('#sh-in', el).value.trim(); if (t) { m.shopping.push({ id: uid(), text: t, done: false }); changed(); } };
@@ -672,6 +779,7 @@ export const RENDER = {
       if (e.target.closest('[data-shdel]')) return;
       const s = m.shopping.find((x) => x.id === li.dataset.sh); s.done = !s.done; changed();
     });
+    bindEdit(el, 'sh', (id) => m.shopping.find((x) => x.id === id));
     $$('[data-shdel]', el).forEach((b) => b.onclick = () => { m.shopping = m.shopping.filter((x) => x.id !== b.dataset.shdel); changed(); });
   },
 
@@ -695,7 +803,7 @@ export const RENDER = {
       <h4>다가오는 날 (60일)</h4>
       <ul class="row-list">${up.map((u) => `<li><div class="time">${u.days ? 'D-' + u.days : '오늘'}</div><div class="main"><div class="t">${esc(u.name)}님 ${u.label}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>
       <h4>챙기는 사람 (${cs.length})</h4>
-      <ul class="row-list">${cs.map((c) => `<li><div class="main"><div class="t">${esc(c.name)} <span class="muted">${esc(c.relation || '')}</span></div><div class="s">${c.birthday ? '🎂 ' + esc(c.birthday) : ''} ${c.anniversary ? '💐 ' + esc(c.anniversary) : ''} ${esc(c.memo || '')}</div></div><button class="btn btn-small btn-ghost" data-cdel="${c.id}">✕</button></li>`).join('') || '<li class="empty">아직 없어요</li>'}</ul>
+      <ul class="row-list">${cs.map((c) => editable('ct', c.id, c, `<li><div class="main"><div class="t">${esc(c.name)} <span class="muted">${esc(c.relation || '')}</span></div><div class="s">${c.birthday ? '🎂 ' + esc(c.birthday) : ''} ${c.anniversary ? '💐 ' + esc(c.anniversary) : ''} ${esc(c.memo || '')}</div></div>${editBtn('ct', c.id)}<button class="btn btn-small btn-ghost" data-cdel="${c.id}">✕</button></li>`)).join('') || '<li class="empty">아직 없어요</li>'}</ul>
       <h4>새 사람 추가</h4>
       <div class="grid2"><input class="field" id="ct-name" placeholder="이름" /><input class="field" id="ct-rel" placeholder="관계 (예: 친구, 고객)" />
         <label class="lbl">생일<input class="field" type="date" id="ct-bd" /></label><label class="lbl">기념일<input class="field" type="date" id="ct-an" /></label></div>
@@ -708,6 +816,7 @@ export const RENDER = {
       cs.push({ id: uid(), name, relation: $('#ct-rel', el).value.trim(), birthday: md($('#ct-bd', el).value), anniversary: md($('#ct-an', el).value), memo: $('#ct-memo', el).value.trim() });
       changed(); ctx.say('contacts', `${name}님, 잘 챙길게요!`);
     };
+    bindEdit(el, 'ct', (id) => cs.find((x) => x.id === id));
     $$('[data-cdel]', el).forEach((b) => b.onclick = () => { if (!confirm('삭제할까요?')) return; state.data.contacts = cs.filter((x) => x.id !== b.dataset.cdel); changed(); });
   },
   mail(el) {
@@ -754,6 +863,7 @@ export const RENDER = {
           ${e.allDay ? '' : `<div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${offs.includes(o) ? 'on' : ''}" data-ev="${esc(e.id)}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>`}
         </li>`;
       }).join('') || '<li class="empty">없음</li>'}</ul>
+      ${weekHTML()}
       <div class="inline"><button class="btn btn-small" data-act="refresh">새로고침</button>
       <a class="btn btn-small btn-ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">캘린더 열기</a></div>`;
     $$('[data-prep]', el).forEach((b) => b.onclick = () => {
@@ -837,9 +947,10 @@ export const RENDER = {
         <div class="stat"><b style="color:${od.length ? 'var(--danger)' : 'inherit'}">${od.length}</b><span>마감 지남</span></div>
       </div>
       <h4>먼저 할 일 (중요도·마감 순)</h4>
-      <ul class="row-list">${urgent.map((i) => `
+      <ul class="row-list">${urgent.map((i) => editable('tk', i.id, i, `
         <li><div class="main"><div class="t">${esc(i.title)}</div><div class="s">${i.type === 'review' ? '확인 필요' : '할 일'}${i.due ? ' · 마감 ' + esc(i.due) : ''}</div></div>
-        <button class="btn btn-small" data-done="${i.id}">완료</button></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
+        <button class="btn btn-small" data-done="${i.id}">완료</button>${editBtn('tk', i.id)}</li>`)).join('') || '<li class="empty">없음</li>'}</ul>`;
+    bindEdit(el, 'tk', (id) => items.find((x) => x.id === id), { done: () => { changed(); ctx.renderList(); } });
     $$('[data-done]', el).forEach((b) => b.onclick = () => ctx.toggleItem(b.dataset.done));
   },
 
@@ -850,14 +961,14 @@ export const RENDER = {
       <ul class="row-list">${ps.map((p) => {
         const dl = p.due ? daysLeft(p.due) : null;
         const open = state.data.items.filter((i) => i.project === p.id && !i.done).length;
-        return `<li class="col">
+        return editable('pj', p.id, p, `<li class="col">
           <div class="rowline"><div class="main"><div class="t">${esc(p.name)}</div>
             <div class="s">${p.due ? `마감 ${esc(p.due)} · ${dl < 0 ? `<b style="color:var(--danger)">${-dl}일 지남</b>` : `D-${dl}`}` : '마감 없음'} · 남은 할 일 ${open}</div></div>
-            <button class="btn btn-small btn-ghost" data-pdel="${p.id}">✕</button></div>
+            ${editBtn('pj', p.id)}<button class="btn btn-small btn-ghost" data-pdel="${p.id}">✕</button></div>
           <div class="rowline"><input type="range" min="0" max="100" step="10" value="${p.progress}" data-prog="${p.id}" class="grow" /><b class="pct">${p.progress}%</b></div>
           <div class="rowline"><input class="field grow" value="${esc(p.next || '')}" placeholder="다음 행동" data-next="${p.id}" />
             <button class="btn btn-small" data-send="${p.id}">→할 일</button></div>
-        </li>`;
+        </li>`);
       }).join('') || '<li class="empty">프로젝트를 추가해 보세요</li>'}</ul>
       <h4>새 프로젝트</h4>
       <div class="inline"><input class="field grow" id="pj-name" placeholder="프로젝트 이름" /><input class="field" type="date" id="pj-due" />
@@ -866,6 +977,7 @@ export const RENDER = {
       const name = $('#pj-name', el).value.trim(); if (!name) return;
       ps.push({ id: uid(), name, due: $('#pj-due', el).value || null, progress: 0, next: '', createdAt: new Date().toISOString() }); changed();
     };
+    bindEdit(el, 'pj', (id) => ps.find((p) => p.id === id));
     $$('[data-prog]', el).forEach((r) => {
       r.oninput = () => { r.nextElementSibling.textContent = r.value + '%'; };
       r.onchange = () => { ps.find((p) => p.id === r.dataset.prog).progress = +r.value; changed(); if (+r.value === 100) ctx.say('project', '프로젝트 완료! 🎉'); };
@@ -886,7 +998,7 @@ export const RENDER = {
     const m = state.data.money; const mk = monthKey();
     const month = m.expenses.filter((e) => e.date.startsWith(mk));
     const byCat = {}; month.forEach((e) => { byCat[e.cat] = (byCat[e.cat] || 0) + Number(e.amount); });
-    const cats = ['식비', '교통', '쇼핑', '생활', '고정지출', '기타'];
+    const cats = MONEY_CATS, rows = [...month].sort((a, b) => a.date.localeCompare(b.date)).reverse();
     el.innerHTML = `
       <div class="say">이번 달 지출 <b>${won(monthTotal())}</b>${Object.keys(byCat).length ? ' · ' + Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => `${esc(c)} ${won(v)}`).join(', ') : ''}</div>
       ${pendingHTML()}
@@ -894,12 +1006,14 @@ export const RENDER = {
       <div class="inline"><input class="field" style="width:110px" type="number" inputmode="numeric" id="ex-amt" placeholder="금액" />
         <select class="field" id="ex-cat">${cats.map((c) => `<option>${c}</option>`).join('')}</select>
         <input class="field grow" id="ex-memo" placeholder="메모" /><button class="btn btn-small btn-primary" data-act="ex">기록</button></div>
-      <ul class="row-list">${month.slice(-8).reverse().map((e) => `<li><div class="time">${esc(e.date.slice(5))}</div><div class="main"><div class="t">${won(e.amount)} · ${esc(e.cat)}</div><div class="s">${esc(e.memo)}</div></div><button class="btn btn-small btn-ghost" data-exdel="${e.id}">✕</button></li>`).join('') || '<li class="empty">이번 달 기록 없음</li>'}</ul>
-`;
+      <ul class="row-list">${(moneyAll ? rows : rows.slice(0, 8)).map((e) => editable('ex', e.id, e, `<li><div class="time">${esc(e.date.slice(5))}</div><div class="main"><div class="t">${won(e.amount)} · ${esc(e.cat)}</div><div class="s">${esc(e.memo)}</div></div>${editBtn('ex', e.id)}<button class="btn btn-small btn-ghost" data-exdel="${e.id}">✕</button></li>`)).join('') || '<li class="empty">이번 달 기록 없음</li>'}</ul>
+      ${rows.length > 8 ? `<button class="btn btn-small btn-ghost" data-act="all">${moneyAll ? '최근 8건만 보기' : `이번 달 ${rows.length}건 모두 보기`}</button>` : ''}`;
     $('[data-act=ex]', el).onclick = () => {
       const amount = Number($('#ex-amt', el).value); if (!amount) return toast('금액을 입력해 주세요');
       m.expenses.push({ id: uid(), date: ymd(), amount, cat: $('#ex-cat', el).value, memo: $('#ex-memo', el).value.trim() }); changed();
     };
+    const all = $('[data-act=all]', el); if (all) all.onclick = () => { moneyAll = !moneyAll; ctx.rerenderPanel(); };
+    bindEdit(el, 'ex', (id) => m.expenses.find((x) => x.id === id));
     $$('[data-exdel]', el).forEach((b) => b.onclick = () => { m.expenses = m.expenses.filter((x) => x.id !== b.dataset.exdel); changed(); });
     bindPending(el, changed);
   },
@@ -954,13 +1068,14 @@ export const RENDER = {
       <textarea class="field memo" id="memo-in" placeholder="메모를 입력하세요"></textarea>
       <div class="inline"><button class="btn btn-small btn-primary" data-act="save">메모 저장</button><button class="btn btn-small" data-act="todo">할 일로 바로 추가</button></div>
       <h4>최근 메모</h4>
-      <ul class="row-list">${notes.slice().reverse().map((n) => `
+      <ul class="row-list">${notes.slice().reverse().map((n) => editable('nt', n.id, n, `
         <li><div class="main"><div class="t wrap">${esc(n.text)}</div><div class="s">${esc(new Date(n.at).toLocaleString('ko-KR'))}</div></div>
-        <button class="btn btn-small" data-to="${n.id}">→할 일</button><button class="btn btn-small btn-ghost" data-del="${n.id}">✕</button></li>`).join('') || '<li class="empty">아직 메모가 없어요</li>'}</ul>`;
+        <button class="btn btn-small" data-to="${n.id}">→할 일</button>${editBtn('nt', n.id)}<button class="btn btn-small btn-ghost" data-del="${n.id}">✕</button></li>`)).join('') || '<li class="empty">아직 메모가 없어요</li>'}</ul>`;
     const input = $('#memo-in', el);
     $('[data-act=save]', el).onclick = () => { const t = input.value.trim(); if (!t) return; notes.push({ id: uid(), text: t, at: new Date().toISOString() }); changed(); ctx.say('notes', '잘 적어 뒀어요 📝'); };
     $('[data-act=todo]', el).onclick = () => { const t = input.value.trim(); if (!t) return; ctx.addItem({ type: 'todo', title: t, source: 'notes' }); input.value = ''; };
     $$('[data-to]', el).forEach((b) => b.onclick = () => { const n = notes.find((x) => x.id === b.dataset.to); ctx.addItem({ type: 'todo', title: n.text.split('\n')[0].slice(0, 80), note: n.text, source: 'notes' }); });
+    bindEdit(el, 'nt', (id) => notes.find((x) => x.id === id));
     $$('[data-del]', el).forEach((b) => b.onclick = () => { state.data.notes = notes.filter((x) => x.id !== b.dataset.del); changed(); });
   },
 };
@@ -986,7 +1101,18 @@ function logPanel(el, key, label, icon, agentId, noSay = false) {
     <div class="inline">${icon} <button class="btn btn-small" data-add="10">+10분</button><button class="btn btn-small" data-add="30">+30분</button><button class="btn btn-small" data-add="60">+60분</button>
       <button class="btn btn-small btn-ghost" data-act="reset">오늘 초기화</button></div>
     <div class="bars">${days.map((d) => `<div class="bar" title="${d}"><div class="stack"><i class="${key === 'exercise' ? 'ex' : 'st'}" style="height:${dayVal(d, key) / max * 100}%"></i></div><span>${'일월화수목금토'[new Date(d + 'T00:00').getDay()]}</span></div>`).join('')}</div>
-    <div class="s muted">최근 7일 ${label} 시간</div>`;
+    <div class="s muted">최근 7일 ${label} 시간</div>
+    <details class="cm-edit" data-keep="log-${key}"><summary>✏️ ${label} 시간 고치기</summary>
+      <div class="cm-grid"><label>날짜<input type="date" class="field" data-lg="day" value="${logDay[key] || ymd()}" max="${ymd()}" /></label><label>시간(분)<input type="number" min="0" max="1440" inputmode="numeric" class="field" data-lg="min" /></label></div>
+      <div class="inline"><button class="btn btn-small btn-primary" data-lg="ok">저장</button></div>
+      ${key === 'exercise' ? '<div class="s muted">삼성헬스 자동 기록이 더 크면 화면에는 그 값이 보여요.</div>' : ''}</details>`;
+  keepOpen(el);
+  const day = $('[data-lg=day]', el), min = $('[data-lg=min]', el), fill = () => { min.value = h[day.value]?.[key] || 0; };
+  fill(); day.onchange = fill;
+  $('[data-lg=ok]', el).onclick = () => {
+    const v = Math.round(Number(min.value)); if (!day.value || !(v >= 0 && v <= 1440)) return toast('날짜와 0~1440분 사이의 시간을 넣어 주세요');
+    h[day.value] = { exercise: 0, study: 0, growth: 0, ...h[day.value], [key]: v }; logDay[key] = day.value; changed(); toast('고쳤어요');
+  };
   $$('[data-add]', el).forEach((b) => b.onclick = () => {
     h[ymd()] = { exercise: 0, study: 0, growth: 0, ...h[ymd()] }; h[ymd()][key] += +b.dataset.add; changed();
     ctx.say(agentId, pickOne(['좋아요! 기록했어요!', '꾸준함 최고예요!', '오늘도 한 걸음!']));
