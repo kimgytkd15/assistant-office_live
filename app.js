@@ -117,11 +117,9 @@ function renderPanelHead(a, editing) {
             : `<div class="${cls}"><label class="wpic"><span>+</span><input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b></div>`; }).join('')}</div></div>`}</div>`;
   const prof = () => (state.data.agentProfiles[a.id] ||= {});
   if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    try { prof().photo = await resizePhoto(f); save(); refresh(); renderPanelHead(a, true); toast('사진을 바꿨어요 (이 기기에만 저장)'); }
-    catch { toast('이 이미지는 열 수 없어요'); }
+    if (await putPhoto(e.target.files[0], '사진을 바꿨어요', (pic) => { const p = prof(); delete p.cutout; Object.assign(p, pic); })) renderPanelHead(a, true);
   };
-  $('#photo-del').onclick = () => { delete prof().photo; save(); refresh(); renderPanelHead(a, true); };
+  $('#photo-del').onclick = () => { delete prof().photo; delete prof().cutout; save(); refresh(); renderPanelHead(a, true); };
   $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => { if (await setDayPhoto(a, +inp.dataset.wk, e.target.files[0])) renderPanelHead(a, true); });
   $$('[data-view]', head).forEach((b) => b.onclick = () => viewPhoto(a, +b.dataset.view));
   $('#name-save').onclick = () => {
@@ -130,14 +128,27 @@ function renderPanelHead(a, editing) {
   };
   $('#edit-cancel').onclick = () => renderPanelHead(a, false);
 }
-async function setDayPhoto(a, day, f) {
-  if (!f) return false;
+const setDayPhoto = (a, day, f) => putPhoto(f, `${DOW[day]}요일 사진을 넣었어요`, (pic) => { ((state.data.agentProfiles[a.id] ||= {}).week ||= {})[day] = pic; });
+// 사진 넣기: 배경을 지우고 인물만 같은 크기로 맞춰 저장 (cutout.js, 기기 안에서만 계산). 안 되면 원본을 줄여서 그대로 넣음
+let cutting = false;
+async function putPhoto(f, done, put) {
+  if (!f || cutting) return false;
+  cutting = true;
+  const b = document.createElement('div'); b.className = 'photo-busy'; b.setAttribute('role', 'status');
+  b.innerHTML = `<div class="spin"></div><b>인물만 오려 내는 중…</b><span>${localStorage.getItem('cutReady') ? '이 기기 안에서만 처리해요' : '처음 한 번은 도구(약 30MB)를 받느라 조금 걸려요'}</span>`;
+  document.body.appendChild(b);
+  const before = JSON.stringify(state.data.agentProfiles);
   try {
-    const slot = { photo: await resizePhoto(f) };
-    if (/png|webp/.test(f.type)) slot.cutout = await resizeCutout(f);
-    ((state.data.agentProfiles[a.id] ||= {}).week ||= {})[day] = slot; save(); refresh(); toast(`${DOW[day]}요일 사진을 넣었어요 (이 기기에만 저장)`);
+    let pic = null, why = '';
+    try { pic = await (await import('./cutout.js')).cutPerson(f); localStorage.setItem('cutReady', '1'); if (!pic) why = '인물을 찾지 못해 원본 그대로'; }
+    catch (e) { console.warn('cutout', e); why = '오려 내기를 못 해서 원본 그대로'; }
+    if (!pic) { pic = { photo: await resizePhoto(f) }; if (/png|webp/.test(f.type)) pic.cutout = await resizeCutout(f); }
+    put(pic);
+    if (!save()) { state.data.agentProfiles = JSON.parse(before); save(); toast('저장 공간이 부족해서 사진을 넣지 못했어요'); return false; }
+    refresh(); toast(why ? `${why} 넣었어요` : `${done} (이 기기에만 저장)`);
     return true;
   } catch { toast('이 이미지는 열 수 없어요'); return false; }
+  finally { cutting = false; b.remove(); }
 }
 // 사진 크게 보기: 요일을 넘겨 보고, 바꾸기·지우기는 여기 버튼으로만 (사진을 눌러도 갤러리가 바로 열리지 않음)
 const closePhoto = () => $('#photo-view')?.remove();

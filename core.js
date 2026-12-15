@@ -83,8 +83,10 @@ export function load() {
   state.data = d;
 }
 export function save() {
-  try { localStorage.setItem(storeKey(), JSON.stringify(state.data)); } catch { toast('저장 공간이 부족해요 (사진 크기 확인)'); }
+  let ok = true;
+  try { localStorage.setItem(storeKey(), JSON.stringify(state.data)); } catch { ok = false; toast('저장 공간이 부족해요 (사진 크기 확인)'); }
   ctx.afterSave?.(state.data); // 로그인 상태면 서버로 동기화
+  return ok;
 }
 // 서버에서 받은 데이터로 교체 (이 기기의 사진은 유지)
 export function adopt(remote) {
