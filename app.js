@@ -1,5 +1,5 @@
 // 비서실 — 메인 (사무실 · 체크리스트 · 설정 · 알림 · 로그인)
-import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, adopt, resizePhoto, resizeCutout, defaultSkin } from './core.js';
+import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load, save, savePhotos, adopt, resizePhoto, resizeCutout, defaultSkin } from './core.js';
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
@@ -119,7 +119,7 @@ function renderPanelHead(a, editing) {
   if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
     if (await putPhoto(e.target.files[0], '사진을 바꿨어요', (pic) => { const p = prof(); delete p.cutout; Object.assign(p, pic); })) renderPanelHead(a, true);
   };
-  $('#photo-del').onclick = () => { delete prof().photo; delete prof().cutout; save(); refresh(); renderPanelHead(a, true); };
+  $('#photo-del').onclick = () => { delete prof().photo; delete prof().cutout; savePhotos(); save(); refresh(); renderPanelHead(a, true); };
   $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => { if (await setDayPhoto(a, +inp.dataset.wk, e.target.files[0])) renderPanelHead(a, true); });
   $$('[data-view]', head).forEach((b) => b.onclick = () => viewPhoto(a, +b.dataset.view));
   $('#name-save').onclick = () => {
@@ -144,8 +144,8 @@ async function putPhoto(f, done, put) {
     catch (e) { console.warn('cutout', e); why = '오려 내기를 못 해서 원본 그대로'; }
     if (!pic) { pic = { photo: await resizePhoto(f) }; if (/png|webp/.test(f.type)) pic.cutout = await resizeCutout(f); }
     put(pic);
-    if (!save()) { state.data.agentProfiles = JSON.parse(before); save(); toast('저장 공간이 부족해서 사진을 넣지 못했어요'); return false; }
-    refresh(); toast(why ? `${why} 넣었어요` : `${done} (이 기기에만 저장)`);
+    if (!savePhotos()) { state.data.agentProfiles = JSON.parse(before); toast('저장 공간이 부족해서 사진을 넣지 못했어요'); return false; }
+    save(); refresh(); toast(why ? `${why} 넣었어요` : `${done} (이 기기에만 저장)`);
     return true;
   } catch { toast('이 이미지는 열 수 없어요'); return false; }
   finally { cutting = false; b.remove(); }
@@ -167,7 +167,7 @@ function viewPhoto(a, day) {
   el.onclick = (e) => {
     const d = e.target.closest('[data-day]');
     if (d) return viewPhoto(a, +d.dataset.day);
-    if (e.target.closest('[data-pv="del"]')) { if (confirm(`${DOW[day]}요일 사진을 지울까요?`)) { delete pr.week[day]; save(); refresh(); again(); } return; }
+    if (e.target.closest('[data-pv="del"]')) { if (confirm(`${DOW[day]}요일 사진을 지울까요?`)) { delete pr.week[day]; savePhotos(); save(); refresh(); again(); } return; }
     if (e.target === el || e.target.closest('[data-pv="close"]')) closePhoto();
   };
   let x0 = null; const order = [1, 2, 3, 4, 5, 6, 0], img = $('.pv-img', el);   // 옆으로 밀면 다른 요일
@@ -486,6 +486,7 @@ function openSettings() {
   $('#ph-import').onclick = () => $('#ph-file').click();
   $('#ph-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
+    const before = JSON.stringify(state.data.agentProfiles);
     try {
       const data = JSON.parse(await f.text()); const ok = (u) => typeof u === 'string' && u.startsWith('data:image/');
       let n = 0;
@@ -497,6 +498,7 @@ function openSettings() {
         if (ok(v.photo) || ok(v.cutout) || v.week) n++;
       }
       if (!n) return toast('사진 파일이 아니에요');
+      if (!savePhotos()) { state.data.agentProfiles = JSON.parse(before); return toast('저장 공간이 부족해서 사진을 넣지 못했어요'); }
       save(); refresh(); openSettings(); notice(`직원 ${n}명 사진을 넣었어요`);
     } catch { toast('파일을 읽지 못했어요'); }
   };
@@ -708,6 +710,7 @@ async function resumeSession() {
   if (!st.google) toast('Google 권한이 없어 메일·일정을 못 읽어요. 다시 로그인해 주세요.');
 }
 
+ctx.photosChanged = () => { refresh(); rerenderPanel(); };   // 다른 탭에서 직원 사진을 바꿨을 때
 $('#btn-demo').onclick = () => { state.mode = 'demo'; state.user = null; load(); loadDemo(); startApp(); };
 $('#btn-logout').onclick = async () => {
   if (!confirm('로그아웃 하시겠습니까?')) return;

@@ -70,6 +70,22 @@ export function defaultData() {
 }
 
 const storeKey = () => `office:${state.user?.email || 'demo'}`;
+// 직원 사진은 따로 저장하고 사진을 바꿀 때만 씀.
+// (한 곳에 같이 저장하면, 예전에 열어 둔 다른 탭이 동기화하면서 옛 사진으로 덮어써 새 사진이 사라짐)
+const photoKey = () => `${storeKey()}:photos`;
+const isPhoto = (k) => k === 'photo' || k === 'cutout' || k === 'week';
+const pickProfiles = (ps, want) => Object.fromEntries(Object.entries(ps || {}).map(([id, v]) => [id, Object.fromEntries(Object.entries(v || {}).filter(([k, x]) => x && isPhoto(k) === want))]).filter(([, v]) => Object.keys(v).length));
+const withPhotos = (ps, photos) => { const out = pickProfiles(ps, false); for (const [id, v] of Object.entries(photos || {})) out[id] = { ...(out[id] || {}), ...v }; return out; };
+const writeMain = (d) => localStorage.setItem(storeKey(), JSON.stringify({ ...d, agentProfiles: pickProfiles(d.agentProfiles, false) }));
+export function savePhotos() {
+  try { localStorage.setItem(photoKey(), JSON.stringify(pickProfiles(state.data.agentProfiles, true))); return true; } catch { return false; }
+}
+const readPhotos = () => { try { return JSON.parse(localStorage.getItem(photoKey())); } catch { return null; } };
+// 다른 탭에서 사진을 바꾸면 이 탭도 따라감
+addEventListener('storage', (e) => {
+  if (!state.data || e.key !== photoKey() || !e.newValue) return;
+  state.data.agentProfiles = withPhotos(state.data.agentProfiles, readPhotos()); ctx.photosChanged?.();
+});
 export function load() {
   let d;
   try { d = JSON.parse(localStorage.getItem(storeKey())); } catch { d = null; }
@@ -80,28 +96,33 @@ export function load() {
   if (d.routines.date !== today) { d.routines.date = today; d.routines.checked = []; }
   if (d.commute.prepDone.date !== today) d.commute.prepDone = { date: today, checked: [] };
   if (d.fired.date !== today) d.fired = { date: today, ids: [] };
+  const photos = readPhotos();
+  if (photos) d.agentProfiles = withPhotos(d.agentProfiles, photos);
   state.data = d;
+  if (!photos && Object.keys(pickProfiles(d.agentProfiles, true)).length) {   // 예전 방식으로 저장된 사진을 한 번 옮김
+    if (savePhotos()) { try { writeMain(d); } catch { /* 다음 저장 때 */ } }
+    else { const old = localStorage.getItem(storeKey()); try { writeMain(d); } catch { /* 무시 */ } if (!savePhotos()) { localStorage.removeItem(photoKey()); localStorage.setItem(storeKey(), old); } }
+  }
 }
 export function save() {
   let ok = true;
-  try { localStorage.setItem(storeKey(), JSON.stringify(state.data)); } catch { ok = false; toast('저장 공간이 부족해요 (사진 크기 확인)'); }
+  try { writeMain(state.data); } catch { ok = false; toast('저장 공간이 부족해요 (사진 크기 확인)'); }
   ctx.afterSave?.(state.data); // 로그인 상태면 서버로 동기화
   return ok;
 }
 // 서버에서 받은 데이터로 교체 (이 기기의 사진은 유지)
 export function adopt(remote) {
   // 사진은 서버에 올리지 않으므로, 서버 데이터로 바꿀 때 이 기기의 사진을 옮겨 담는다
-  const photos = Object.entries(state.data?.agentProfiles || {}).filter(([, v]) => v?.photo || v?.cutout || v?.week);
+  const photos = pickProfiles(state.data?.agentProfiles, true);
   const base = defaultData();
   const d = { ...base, ...remote, settings: { ...base.settings, ...(remote.settings || {}) } };
-  d.agentProfiles = { ...(d.agentProfiles || {}) };
-  for (const [k, v] of photos) d.agentProfiles[k] = { ...(d.agentProfiles[k] || {}), ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }) };
+  d.agentProfiles = withPhotos(d.agentProfiles, photos);
   const today = ymd();
   if (d.routines.date !== today) { d.routines.date = today; d.routines.checked = []; }
   if (d.commute.prepDone.date !== today) d.commute.prepDone = { date: today, checked: [] };
   if (d.fired.date !== today) d.fired = { date: today, ids: [] };
   state.data = d;
-  try { localStorage.setItem(storeKey(), JSON.stringify(d)); } catch { /* 무시 */ }
+  try { writeMain(d); } catch { /* 무시 */ }
 }
 
 // 이미지 파일 → 가운데 정사각형으로 잘라 256px JPEG dataURL (정보창·현황 카드용)
