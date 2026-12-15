@@ -116,7 +116,7 @@ export function resizeCutout(file, maxH = 640) {
     img.onerror = reject; img.src = URL.createObjectURL(file);
   });
 }
-export function resizePhoto(file, size = 256) {
+export function resizePhoto(file, size = 440) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -124,7 +124,7 @@ export function resizePhoto(file, size = 256) {
       const s = Math.min(img.width, img.height);
       c.getContext('2d').drawImage(img, (img.width - s) / 2, Math.max(0, (img.height - s) * 0.2), s, s, 0, 0, size, size);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.85));
+      resolve(c.toDataURL('image/webp', 0.78));
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);

@@ -96,21 +96,25 @@ function renderPanelHead(a, editing) {
   const head = $('#panel-head');
   if (!editing) {
     // 업무 보기에서도 대화창처럼 배경 없는 직원 이미지를 왼쪽 위에 (없으면 둥근 아이콘)
-    head.innerHTML = `${p.cutout ? `<img class="ph-cut" src="${p.cutout}" alt="" />` : avatarHTML(a, 'face big')}
+    const pic = p.cutout ? `<img class="ph-cut" src="${p.cutout}" alt="" />` : avatarHTML(a, 'face big');
+    head.innerHTML = `${p.photo || p.cutout ? `<button class="ph-open" id="ph-open" aria-label="사진 크게 보기">${pic}</button>` : pic}
       <div class="grow"><h3>${esc(p.name)}</h3><div class="role">${esc(a.role)}</div><div class="ph-hearts">${heartsHTML(a.id)}</div><div class="state">${modeText}</div></div>
       <button class="btn btn-small btn-ghost" id="edit-agent">✎ 이름·사진</button>`;
     $('#edit-agent').onclick = () => renderPanelHead(a, true);
+    if ($('#ph-open')) $('#ph-open').onclick = () => viewPhoto(a, new Date().getDay());
     return;
   }
   head.innerHTML = `
-    ${photosHidden() ? avatarHTML(a, 'face big') : `<label class="photo-pick" title="직원 사진 바꾸기">${avatarHTML(a, 'face big')}<input type="file" accept="image/*" id="photo-in" hidden /><span class="cap">사진</span></label>`}
+    ${photosHidden() ? avatarHTML(a, 'face big') : `<button class="photo-pick" data-view="${new Date().getDay()}" aria-label="사진 크게 보기" ${p.photo ? '' : 'disabled'}>${avatarHTML(a, 'face big')}</button>`}
     <div class="grow edit-fields"><input class="field" id="name-in" maxlength="10" value="${esc(p.name)}" />
       <div class="inline"><button class="btn btn-small btn-primary" id="name-save">저장</button>
-      <button class="btn btn-small btn-ghost" id="photo-del" ${p.photo ? '' : 'hidden'}>사진 삭제</button>
+      ${photosHidden() ? '' : '<label class="btn btn-small btn-ghost">기본 사진 바꾸기<input type="file" accept="image/*" id="photo-in" hidden /></label>'}
+      <button class="btn btn-small btn-ghost" id="photo-del" ${state.data.agentProfiles[a.id]?.photo && !photosHidden() ? '' : 'hidden'}>기본 사진 삭제</button>
       <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div>
-      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (배경 없는 PNG면 대화창에도 · 흐린 칸은 가진 사진으로 자동으로 채운 요일이에요. 누르면 바꿀 수 있어요)</div>
-        <div class="week-slots">${DOW.map((d, i) => { const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[i], au = w ? null : dayPhoto(pr, i);
-          return `<div class="wslot${i === new Date().getDay() ? ' today' : ''}"><label>${w?.photo ? `<img src="${w.photo}" alt="" />` : au?.photo ? `<img class="auto" src="${au.photo}" alt="" />` : '<span>+</span>'}<input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b>${w ? `<button class="wdel" data-wdel="${i}" aria-label="${d}요일 사진 지우기">✕</button>` : ''}</div>`; }).join('')}</div></div>`}</div>`;
+      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (누르면 크게 보여요. 흐린 칸은 가진 사진으로 자동으로 채운 요일이에요)</div>
+        <div class="week-slots">${DOW.map((d, i) => { const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[i], src = dayPhoto(pr, i)?.photo, cls = `wslot${i === new Date().getDay() ? ' today' : ''}`;
+          return src ? `<div class="${cls}"><button class="wpic" data-view="${i}" aria-label="${d}요일 사진 크게 보기"><img class="${w ? '' : 'auto'}" src="${src}" alt="" /></button><b>${d}</b></div>`
+            : `<div class="${cls}"><label class="wpic"><span>+</span><input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b></div>`; }).join('')}</div></div>`}</div>`;
   const prof = () => (state.data.agentProfiles[a.id] ||= {});
   if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -118,20 +122,48 @@ function renderPanelHead(a, editing) {
     catch { toast('이 이미지는 열 수 없어요'); }
   };
   $('#photo-del').onclick = () => { delete prof().photo; save(); refresh(); renderPanelHead(a, true); };
-  $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-      const day = +inp.dataset.wk, slot = { photo: await resizePhoto(f) };
-      if (/png|webp/.test(f.type)) slot.cutout = await resizeCutout(f);
-      (prof().week ||= {})[day] = slot; save(); refresh(); renderPanelHead(a, true); toast(`${DOW[day]}요일 사진을 넣었어요 (이 기기에만 저장)`);
-    } catch { toast('이 이미지는 열 수 없어요'); }
-  });
-  $$('[data-wdel]', head).forEach((b) => b.onclick = () => { if (prof().week) delete prof().week[+b.dataset.wdel]; save(); refresh(); renderPanelHead(a, true); });
+  $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => { if (await setDayPhoto(a, +inp.dataset.wk, e.target.files[0])) renderPanelHead(a, true); });
+  $$('[data-view]', head).forEach((b) => b.onclick = () => viewPhoto(a, +b.dataset.view));
   $('#name-save').onclick = () => {
     const n = $('#name-in').value.trim(); if (!n) return;
     prof().name = n; save(); paintAgents(); refresh(); renderPanelHead(a, false); say(a.id, `앞으로 ${n}(이)라고 불러 주세요!`);
   };
   $('#edit-cancel').onclick = () => renderPanelHead(a, false);
+}
+async function setDayPhoto(a, day, f) {
+  if (!f) return false;
+  try {
+    const slot = { photo: await resizePhoto(f) };
+    if (/png|webp/.test(f.type)) slot.cutout = await resizeCutout(f);
+    ((state.data.agentProfiles[a.id] ||= {}).week ||= {})[day] = slot; save(); refresh(); toast(`${DOW[day]}요일 사진을 넣었어요 (이 기기에만 저장)`);
+    return true;
+  } catch { toast('이 이미지는 열 수 없어요'); return false; }
+}
+// 사진 크게 보기: 요일을 넘겨 보고, 바꾸기·지우기는 여기 버튼으로만 (사진을 눌러도 갤러리가 바로 열리지 않음)
+const closePhoto = () => $('#photo-view')?.remove();
+function viewPhoto(a, day) {
+  closePhoto();
+  const pr = state.data.agentProfiles[a.id] || {}, own = !!pr.week?.[day], pic = dayPhoto(pr, day), src = pic?.photo || pic?.cutout;
+  if (!src) return;
+  const el = document.createElement('div');
+  el.id = 'photo-view'; el.className = 'photo-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${profile(a).name} 사진`);
+  el.innerHTML = `<div class="pv-card"><img class="pv-img" src="${src}" alt="${esc(profile(a).name)} ${DOW[day]}요일 사진" />
+    <div class="pv-days">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<button class="chip${i === day ? ' on' : ''}" data-day="${i}" aria-label="${DOW[i]}요일">${DOW[i]}</button>`).join('')}</div>
+    <div class="pv-btns"><label class="btn btn-small">${DOW[day]}요일 사진 바꾸기<input type="file" accept="image/*" hidden /></label>
+      ${own ? `<button class="btn btn-small btn-ghost" data-pv="del">이 요일 사진 지우기</button>` : ''}<button class="btn btn-small btn-primary" data-pv="close">닫기</button></div></div>`;
+  document.body.appendChild(el);
+  const again = () => { if (panelOpen() && $('#name-in')) renderPanelHead(a, true); else if (panelOpen()) renderPanelHead(a, false); viewPhoto(a, day); };
+  el.onclick = (e) => {
+    const d = e.target.closest('[data-day]');
+    if (d) return viewPhoto(a, +d.dataset.day);
+    if (e.target.closest('[data-pv="del"]')) { if (confirm(`${DOW[day]}요일 사진을 지울까요?`)) { delete pr.week[day]; save(); refresh(); again(); } return; }
+    if (e.target === el || e.target.closest('[data-pv="close"]')) closePhoto();
+  };
+  let x0 = null; const order = [1, 2, 3, 4, 5, 6, 0], img = $('.pv-img', el);   // 옆으로 밀면 다른 요일
+  img.draggable = false;
+  img.onpointerdown = (e) => { x0 = e.clientX; img.setPointerCapture(e.pointerId); };
+  img.onpointerup = (e) => { const dx = e.clientX - x0; if (x0 != null && Math.abs(dx) > 40) viewPhoto(a, order[(order.indexOf(day) + (dx < 0 ? 1 : 6)) % 7]); x0 = null; };
+  $('input', el).onchange = async (e) => { if (await setDayPhoto(a, day, e.target.files[0])) again(); };
 }
 const panelOpen = () => !$('#agent-panel').hidden;
 // 업무창·내 정보창이 열려 있을 때 창 밖(직원 목록·이동 버튼·하단 메뉴)을 눌러도 닫기. 지도는 끌기와 구분해야 해서 office.js의 탭(onEmpty)으로 처리
@@ -672,7 +704,7 @@ $('#btn-logout').onclick = async () => {
   location.reload();
 };
 $('#panel-close').onclick = closeAgent;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDialog(); closeAgent(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if ($('#photo-view')) return closePhoto(); closeDialog(); closeAgent(); } });
 // 사장님 이동: WASD·방향키 (한글 입력 상태여도 되도록 e.code), E·스페이스·엔터로 대화/사용, 대화 중에는 숫자 키로 선택
 const MOVE_KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
 const typingIn = (e) => e.target.closest?.('input, textarea, select, [contenteditable="true"]');
