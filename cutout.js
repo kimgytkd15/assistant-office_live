@@ -72,11 +72,35 @@ function clean(a, w, h, sx, sy) {
   }
   return true;
 }
+// 배경이 단색에 가까운 그림(애니·일러스트)용: 위·왼쪽·오른쪽 테두리 색이 거의 한 가지면, 테두리에서 시작해
+// 그 색과 비슷한 칸을 따라가며 배경으로 표시(인물의 외곽선에서 멈춤). 아래 테두리는 몸이 잘려 있어 빼고 봄.
+// 배경이 복잡하면(실사 사진 등) 아무것도 안 함 → null
+export function keyBackground(d, w, h) {
+  const border = []; for (let x = 0; x < w; x++) border.push(x); for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1);
+  const ch = (k) => border.map((i) => d[i * 4 + k]).sort((a, b) => a - b)[border.length >> 1];
+  const bg = [ch(0), ch(1), ch(2)];
+  const dist = (i) => Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]);
+  if (border.filter((i) => dist(i) < 40).length < border.length * 0.7) return null;
+  return flood(w, h, border.filter((i) => dist(i) < 40), (i) => dist(i) < 48);
+}
+// 테두리 다듬기: 반투명한 가장자리(배경색이 비쳐 테두리처럼 남는 곳)를 줄이고 한 칸 깎음
+function tighten(a, w, h) {
+  for (let i = 0; i < a.length; i++) a[i] = Math.min(1, Math.max(0, (a[i] - 0.2) / 0.6));
+  const b = Float32Array.from(a);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let m = b[y * w + x]; if (!m) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; m = Math.min(m, X < 0 || Y < 0 || X >= w || Y >= h ? m : b[Y * w + X]); }
+    a[y * w + x] = m;
+  }
+}
 async function removeBackground({ ort, matte }, im, fx, fy) {
   const k = 512 / Math.min(im.width, im.height), w = Math.max(32, Math.round(im.width * k / 32) * 32), h = Math.max(32, Math.round(im.height * k / 32) * 32);
   const [out] = await run(matte, tensor(ort, crop(im, 0, 0, im.width, im.height, w, h), (v) => v / 127.5 - 1));
   const a = Float32Array.from(out.data, (v) => Math.min(1, Math.max(0, v)));
+  const bgRegion = keyBackground(pixels(crop(im, 0, 0, im.width, im.height, w, h)).data, w, h);
+  if (bgRegion) for (let i = 0; i < a.length; i++) if (bgRegion[i]) a[i] = 0;
   if (!clean(a, w, h, Math.round(fx / im.width * w), Math.round(fy / im.height * h))) return null;
+  tighten(a, w, h);
   const m = canvas(w, h), d = new ImageData(w, h); for (let i = 0; i < a.length; i++) d.data[i * 4 + 3] = a[i] * 255;
   m.getContext('2d').putImageData(d, 0, 0);
   const c = crop(im, 0, 0, im.width, im.height), g = c.getContext('2d');
