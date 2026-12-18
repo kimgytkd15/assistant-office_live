@@ -77,15 +77,34 @@ const isPhoto = (k) => k === 'photo' || k === 'cutout' || k === 'week' || k === 
 const pickProfiles = (ps, want) => Object.fromEntries(Object.entries(ps || {}).map(([id, v]) => [id, Object.fromEntries(Object.entries(v || {}).filter(([k, x]) => x && isPhoto(k) === want))]).filter(([, v]) => Object.keys(v).length));
 const withPhotos = (ps, photos) => { const out = pickProfiles(ps, false); for (const [id, v] of Object.entries(photos || {})) out[id] = { ...(out[id] || {}), ...v }; return out; };
 const writeMain = (d) => localStorage.setItem(storeKey(), JSON.stringify({ ...d, agentProfiles: pickProfiles(d.agentProfiles, false) }));
-export function savePhotos() {
-  try { localStorage.setItem(photoKey(), JSON.stringify(pickProfiles(state.data.agentProfiles, true))); return true; } catch { return false; }
-}
-const readPhotos = () => { try { return JSON.parse(localStorage.getItem(photoKey())); } catch { return null; } };
-// 다른 탭에서 사진을 바꾸면 이 탭도 따라감
-addEventListener('storage', (e) => {
-  if (!state.data || e.key !== photoKey() || !e.newValue) return;
-  state.data.agentProfiles = withPhotos(state.data.agentProfiles, readPhotos()); ctx.photosChanged?.();
+// 사진은 IndexedDB에 저장 (localStorage는 5MB 정도라 직원 24명 × 요일 7장이 안 들어감). 시작할 때 전부 메모리로 읽어 둠.
+// IndexedDB를 못 쓰는 환경(일부 사생활 보호 모드)에서는 예전처럼 localStorage
+const idb = () => new Promise((res, rej) => {
+  const r = indexedDB.open('office-photos', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('p');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 });
+const idbDo = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('p', mode), out = fn(t.objectStore('p')); t.oncomplete = () => res(out.result); t.onerror = t.onabort = () => rej(t.error); }); };
+const photoMem = new Map();
+let useIdb = false;
+try { const ks = await idbDo('readonly', (s) => s.getAllKeys()), vs = await idbDo('readonly', (s) => s.getAll()); ks.forEach((k, i) => photoMem.set(k, vs[i])); useIdb = true; } catch { /* localStorage로 */ }
+const bc = 'BroadcastChannel' in self ? new BroadcastChannel('office-photos') : null;
+export async function savePhotos() {
+  const k = photoKey(), v = pickProfiles(state.data.agentProfiles, true);
+  if (useIdb) {
+    try { await idbDo('readwrite', (s) => s.put(v, k)); } catch { return false; }
+    photoMem.set(k, v); localStorage.removeItem(k); bc?.postMessage(k); return true;
+  }
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; }
+}
+const readPhotos = () => { const k = photoKey(); if (photoMem.has(k)) return photoMem.get(k); try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+// 다른 탭에서 사진을 바꾸면 이 탭도 따라감
+const follow = () => { state.data.agentProfiles = withPhotos(state.data.agentProfiles, readPhotos()); ctx.photosChanged?.(); };
+addEventListener('storage', (e) => { if (state.data && !useIdb && e.key === photoKey() && e.newValue) follow(); });
+if (bc) bc.onmessage = async (e) => {
+  if (!state.data || e.data !== photoKey()) return;
+  try { photoMem.set(e.data, await idbDo('readonly', (s) => s.get(e.data))); follow(); } catch { /* 무시 */ }
+};
 export function load() {
   let d;
   try { d = JSON.parse(localStorage.getItem(storeKey())); } catch { d = null; }
@@ -99,9 +118,9 @@ export function load() {
   const photos = readPhotos();
   if (photos) d.agentProfiles = withPhotos(d.agentProfiles, photos);
   state.data = d;
-  if (!photos && Object.keys(pickProfiles(d.agentProfiles, true)).length) {   // 예전 방식으로 저장된 사진을 한 번 옮김
-    if (savePhotos()) { try { writeMain(d); } catch { /* 다음 저장 때 */ } }
-    else { const old = localStorage.getItem(storeKey()); try { writeMain(d); } catch { /* 무시 */ } if (!savePhotos()) { localStorage.removeItem(photoKey()); localStorage.setItem(storeKey(), old); } }
+  // localStorage에 있던 사진(예전 방식으로 본문에 섞여 있던 것 포함)을 IndexedDB로 한 번 옮김. 옮긴 뒤에만 본문에서 뺌
+  if (Object.keys(pickProfiles(d.agentProfiles, true)).length && (useIdb ? !photoMem.has(photoKey()) : !photos)) {
+    savePhotos().then((ok) => { if (ok) try { writeMain(state.data); } catch { /* 다음 저장 때 */ } });
   }
 }
 export function save() {

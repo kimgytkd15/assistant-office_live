@@ -445,11 +445,12 @@ export const picSet = (pr) => (photoStyle() === 'anime' && hasPics(pr?.anime) ? 
 // 사진을 넣고 지울 세트: 지금 스타일 그대로
 export const editSet = (id) => { const pr = (state.data.agentProfiles[id] ||= {}); return photoStyle() === 'anime' ? (pr.anime ||= {}) : pr; };
 export const countPics = (style) => Object.values(state.data.agentProfiles).filter((v) => hasPics(style === 'anime' ? v?.anime : { photo: v?.photo, cutout: v?.cutout, week: v?.week })).length;
-// 그 요일에 보일 사진. 직접 넣은 요일 사진이 없으면 가진 사진(기본 → 요일 사진)을 월요일부터 차례로 돌려 씀 (복사하지 않아 저장 공간을 더 쓰지 않음)
+// 그 요일에 보일 사진: 그 요일 사진 → 없으면 기본 사진 → 그것도 없으면 월요일부터 처음 있는 요일 사진.
+// (예전에는 가진 사진을 요일마다 돌려 써서, 한 요일 사진을 넣거나 바꾸면 빈 요일들의 사진이 같이 바뀌었음)
 export function dayPhoto(pr, day) {
   const own = pr.week?.[day]; if (own) return own;
-  const pool = [...(pr.photo ? [{ photo: pr.photo, cutout: pr.cutout }] : []), ...[1, 2, 3, 4, 5, 6, 0].map((d) => pr.week?.[d]).filter((w) => w?.photo)];
-  return pool.length > 1 ? pool[((day + 6) % 7) % pool.length] : pool[0];
+  if (pr.photo || pr.cutout) return { photo: pr.photo, cutout: pr.cutout };
+  return [1, 2, 3, 4, 5, 6, 0].map((d) => pr.week?.[d]).find((w) => w?.photo || w?.cutout);
 }
 export const profile = (a) => {
   const raw = state.data.agentProfiles[a.id] || {}, pr = { ...picSet(raw), name: raw.name }, w = dayPhoto(pr, new Date().getDay());
