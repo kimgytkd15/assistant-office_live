@@ -10,7 +10,7 @@ import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
 import { touchBond, applyDecay, heartsHTML, onBondChange, bondHidden } from './bond.js';
 import { voice } from './voice.js';
-import { APP_VERSION, VERSION_LOG } from './version.js';
+import { APP_VERSION } from './version.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -18,7 +18,7 @@ const mobile = () => matchMedia('(max-width: 760px)').matches;
 // ================= 사무실 지도 (office.js) =================
 let office = null;
 function buildOffice() {
-  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, onBoss: () => (panelOpen() ? closeAgent() : openMe()), onInteract: (t) => (t.type === 'staff' ? talkTo(t.id) : talk.device(t)),
+  office = createOffice($('#office'), { agents: AGENTS, profileOf: profile, statusOf, moodOf, placeOf, badgeOf, onClick: showDialog, dialogOpen: () => !$('#vn')?.hidden || dlg.kind === 'briefing', onBoss: () => (panelOpen() ? closeAgent() : openMe()), onInteract: (t) => (t.type === 'staff' ? talkTo(t.id) : talk.device(t)),
     meName: () => '사장님',
     onEmpty: () => { if (!$('#vn').hidden) endScript(); if (panelOpen()) closeAgent(); } });   // 창 밖 사무실을 탭하면 대화창·업무창 닫기
   buildDialog();
@@ -491,10 +491,7 @@ function stTabHTML(tab, s, perm, u) {
       <span class="muted">${photosHidden() ? '지금 사진과 호감도를 숨기는 중이에요 (이 기기만)' : '누르면 이 기기에서 사진 대신 도트 캐릭터로, 호감도도 안 보여요'}</span></div>`;
   return `
     <h4>정보</h4>
-    <div class="st-ver"><b>비서실</b> <span class="ver">v${APP_VERSION}</span><div class="muted" id="st-build">앱 캐시 확인 중…</div></div>
-    <div class="say">버전 규칙: <b>v주.부.수정</b> — 고친 게 하나면 수정 번호 +1, 기능이 추가되면 부 번호 +1(수정 번호는 001부터), 큰 변화가 있으면 주 번호 +1.</div>
-    <label class="lbl">버전 기록</label>
-    <ul class="row-list st-log">${VERSION_LOG.map((v) => `<li><div class="time">v${esc(v.v)}</div><div class="main"><div class="t">${esc(v.title)}</div><div class="s">${esc(v.date)}${v.notes?.length ? ' · ' + v.notes.map(esc).join(' · ') : ''}</div></div></li>`).join('')}</ul>`;
+    <div class="st-ver-only">버전<b>v${APP_VERSION}</b></div>`;
 }
 function openSettings(tab = stTab) {
   stTab = tab;
@@ -503,7 +500,7 @@ function openSettings(tab = stTab) {
   const u = state.user || {};
   const body = $('#settings-body');
   body.innerHTML = `<div class="st-wrap">
-    <nav class="st-tabs" role="tablist">${ST_TABS.map(([k, ic, t]) => `<button role="tab" class="st-tab${k === tab ? ' on' : ''}${ST_KEYS[k] && stDirty(k) ? ' dirty' : ''}" data-st-tab="${k}" aria-selected="${k === tab}"><span>${ic}</span>${t}</button>`).join('')}</nav>
+    <nav class="st-tabs" role="tablist">${ST_TABS.map(([k, ic, t]) => `<button role="tab" class="st-tab${k === tab ? ' on' : ''}${ST_KEYS[k] && stDirty(k) ? ' dirty' : ''}" data-st-tab="${k}" aria-selected="${k === tab}" aria-label="${t}" title="${t}"><span>${ic}</span></button>`).join('')}</nav>
     <div class="st-pane" role="tabpanel">${stTabHTML(tab, stSaved(), perm, u)}${stSaveBtn(tab)}</div></div>`;
   $$('[data-st-tab]', body).forEach((b) => b.onclick = () => { openSettings(b.dataset.stTab); $('.st-pane', body).scrollTop = 0; });
   const mark = () => { $('#st-save', body).disabled = !stDirty(stTab); $('.st-save .muted', body).textContent = stDirty(stTab) ? '바뀐 내용이 있어요' : '저장된 상태예요'; $(`[data-st-tab="${stTab}"]`, body).classList.toggle('dirty', stDirty(stTab)); };
@@ -516,15 +513,6 @@ function openSettings(tab = stTab) {
     state.data.settings = { ...stSaved(), ...Object.fromEntries(keys.map((k) => [k, structuredClone(stDraft[k])])) };
     save(); refresh(); rerenderPanel(); openSettings(); notice('저장되었습니다');
   };
-  if (tab === 'about') {   // 서비스 워커에게 버전을 물어봄 (예전 버전 SW는 대답이 없음 → 새로 열면 바뀜)
-    const el = $('#st-build'), sw = navigator.serviceWorker?.controller;
-    if (!sw) el.textContent = '서비스 워커 없음 (브라우저에서 바로 실행 중)';
-    else {
-      const ch = new MessageChannel(), t = setTimeout(() => { el.textContent = '서비스 워커: 예전 버전 — 앱을 껐다 켜면 새 버전으로 바뀌어요'; }, 1500);
-      ch.port1.onmessage = (e) => { clearTimeout(t); const v = e.data || {}; el.textContent = `서비스 워커 v${v.version}${v.version !== APP_VERSION ? ' (앱과 다름 — 껐다 켜 주세요)' : ''} · 빌드 ${String(v.cache || '').replace('office-', '')}`; };
-      sw.postMessage({ type: 'version' }, [ch.port2]);
-    }
-  }
   const lo = $('#st-logout'); if (lo) lo.onclick = () => $('#btn-logout').click();
   const bk = $('#st-backup'); if (bk) bk.onclick = () => $('#btn-export').click();
   const ins = $('#st-install'); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; openSettings(); };
@@ -732,8 +720,8 @@ $('#btn-google').onclick = async () => {
 
 async function resumeSession() {
   if (!cloud.sb) return;
-  const s = await cloud.session(); if (!s) return;
   const msg = $('#login-msg');
+  const s = await cloud.session(); if (!s) return;
   // 처음 로그인 직후에만 오는 Google 갱신 토큰을 서버에 맡김 (브라우저에는 남기지 않음)
   if (s.provider_refresh_token) await cloud.api('save-refresh-token', { refresh_token: s.provider_refresh_token });
   const st = await cloud.api('status');

@@ -371,7 +371,7 @@ function paintStatic(g) {
 }
 
 // ================== 오피스 생성 ==================
-export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty, onBoss, onInteract, meName = () => '사장님' }) {
+export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeOf, badgeOf, onClick, onEmpty, onBoss, onInteract, dialogOpen = () => false, meName = () => '사장님' }) {
   host.innerHTML = '';
   const cv = document.createElement('canvas'); cv.className = 'office-canvas'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '비서실 사무실 지도');
   host.appendChild(cv);
@@ -413,6 +413,8 @@ export function createOffice(host, { agents, profileOf, statusOf, moodOf, placeO
   const floats = [];             // 직원 머리 위 숫자 (+0.5 올라감 / -0.5 떨어짐) { id, text, up, t0 }
   const canStand = (x, y) => (x === 3 && y === 2) || walkable(x, y);
   function stepMe(dt) {
+    // 대화창이 닫혔는데 잠금만 남은 경우(대화가 다른 길로 끝남) 스스로 풀어서 사장님이 계속 움직일 수 있게 함
+    if (locked && !dialogOpen()) { locked = false; updatePad(); }
     if (locked) { held.length = 0; }
     const sp = 4.6 * dt / 1000;
     if (me.x === me.tx && me.y === me.ty) {

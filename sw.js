@@ -1,7 +1,5 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-// 앱 버전: version.js의 APP_VERSION과 같게 맞출 것 (설정 > 정보에 표시)
-const VERSION = '1.00.001';
-const CACHE = 'office-2df4c16';
+const CACHE = 'office-b13c382';
 // 사진 오려 내기 도구(약 30MB): 처음 쓸 때 한 번 받아 두고 배포해도 지우지 않음. vision/ 파일을 바꾸면 이 이름도 올릴 것
 const VISION = 'vision-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'maps.js', 'talk.js', 'bond.js', 'voice.js', 'version.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'cutout.js', 'manifest.webmanifest',
@@ -67,6 +65,3 @@ self.addEventListener('notificationclick', (e) => {
   if (e.action === 'close') return;
   e.waitUntil(openApp(n.data?.url || './'));
 });
-
-// 설정 > 정보: 지금 동작 중인 서비스 워커 버전 알려 주기
-self.addEventListener('message', (e) => { if (e.data?.type === 'version') e.ports[0]?.postMessage({ version: VERSION, cache: CACHE }); });

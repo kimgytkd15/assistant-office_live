@@ -61,6 +61,33 @@ const bang = (to, rate) => (t, r) => (r(97) < rate ? t.replace(/!+/g, to) : t);
 const dry = (t) => t.replace(EMOJI, '').replace(/~+/g, '').replace(/!+/g, '.').replace(/♪/g, '').replace(/[ \t]{2,}/g, ' ').trim();
 const ifTier = (max, fn) => (t, r, tier) => (tier <= max ? fn(t, r) : t);
 
+// ---------- 반말: 해요체 → 해체 (한 대사 전체를 바꿈, 반쯤 섞이지 않게) ----------
+const BAN_END = /([가-힣]*)요(?=[.!?~…♪,]|\s*$|\s*\p{Extended_Pictographic})/gu;
+const NOUN_YO = new Set(['필', '중', '주', '수', '월', '화', '목', '금', '토', '일', '가', '동']);   // 필요·중요·주요… 는 낱말이라 그대로
+const SE = { 주세: '줘', 하세: '해', 보세: '봐', 오세: '와', 가세: '가', 드세: '먹어', 쉬세: '쉬어', 마세: '마', 어떠세: '어때', 계세: '있어', 주무세: '자', 넣으세: '넣어', 들으세: '들어', 알려주세: '알려줘', 챙기세: '챙겨', 하시: '해' };
+// 반말 줄에서는 나를 낮추는 말도 같이 바꿈 (제가 → 내가, 드릴게 → 줄게)
+const BAN_WORDS = [[/(^|[\s'"(])제가/g, '$1내가'], [/(^|[\s'"(])저(도|는|한테|랑|만)(?=[\s,.!?]|$)/g, '$1나$2'], [/(^|[\s'"(])저희/g, '$1우리'], [/(^|[\s'"(])제 /g, '$1내 '],
+  [/그쵸/g, '그치'], [/(^|[\s'"])네([,!.])/g, '$1응$2'], [/말씀드릴게/g, '말해 줄게'], [/말씀드려/g, '말해'], [/드릴게/g, '줄게'], [/드려(?=[\s.!?~]|$)/g, '줘']];
+function toBanmal(text) {
+  for (const [re, to] of BAN_WORDS) text = text.replace(re, to);
+  return text.replace(BAN_END, (m, stem) => {
+    if (!stem || NOUN_YO.has(stem)) return m;
+    if (stem.endsWith('이에')) return stem.slice(0, -2) + '이야';
+    if (stem.endsWith('니에')) return stem.slice(0, -2) + '니야';          // 아니에요 → 아니야
+    if (stem.endsWith('예')) return stem.slice(0, -1) + '야';              // 거예요 → 거야
+    if (stem.endsWith('죠')) return stem.slice(0, -1) + '지';              // 그렇죠 → 그렇지
+    if (stem.endsWith('쵸')) return stem.slice(0, -1) + '치';              // 그쵸 → 그치
+    if (stem.endsWith('세') || stem.endsWith('시')) {                     // 주세요 → 줘 (모르는 건 존댓말 그대로)
+      const k = Object.keys(SE).find((x) => stem.endsWith(x)); return k ? stem.slice(0, -k.length) + SE[k] : m;
+    }
+    return stem;                                                           // 있어요 → 있어, 할게요 → 할게, 까요? → 까?
+  });
+}
+// 반말 확률(%): 직원 말투의 기본값 + 호감도 한 단계마다 +12. 0이면 '매우 친근'부터만
+const BANMAL = { chief: 0, assist: 10, mail: 15, calendar: 20, alerts: 20, tasks: 15, project: 10, minutes: 0, commute: 30, route: 30, money: 10, bills: 5,
+  shopping: 35, routine: 25, fitness: 35, study: 10, notes: 20, contacts: 25, devlead: 10, devfront: 30, devback: 25, devai: 30, dev3d: 40, devtrend: 20 };
+const banRate = (id, tier) => { const b = BANMAL[id] ?? 15; return b ? b + tier * 12 : [0, 0, 10, 25][tier]; };
+
 // ---------- 직원별 말투 (위에서부터 차례로 적용) ----------
 // desc는 설정·문서에서 보여 줄 한 줄 설명
 export const VOICES = {
@@ -104,7 +131,9 @@ export function voice(id, text) {
   const seed = hash(id + '|' + text), r = (i) => hash(seed + ':' + i) % 100;
   let tier = 0; try { tier = tierOf(id); } catch { /* 호감도 없으면 사무적 */ }
   let out = text;
-  for (const f of v.rules) out = f(out, r, tier);
+  const ban = r(70) < banRate(id, tier);
+  if (ban) out = toBanmal(out);
+  for (const f of v.rules) out = f(out, r, ban ? Math.max(tier, 2) : tier);   // 반말 줄에는 합쇼체를 섞지 않음
   if (out.includes('사장님') && r(80) < OPPA_RATE[tier]) out = oppa(out);
   return out.replace(/\s{2,}/g, ' ').trim() || text;
 }
