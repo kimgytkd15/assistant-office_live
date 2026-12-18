@@ -24,6 +24,7 @@ function endings(text, fn) {
 // form: 'formal'(합쇼체 -습니다) · 'jyo'(-죠) · 'dani'(-답니다)
 function conj(stem, form) {
   const last = stem.slice(-1), prev = stem.slice(-2, -1), head = stem.slice(0, -1);
+  if (form !== 'formal' && /[셨겠]/.test(stem)) return null;   // 수고하셨답니다·모르겠답니다는 어색해서 그대로
   const F = {
     formal: { cop: '입니다', past: '습니다', exist: '습니다', will: '겠습니다', do: '합니다', become: '됩니다' },
     jyo: { cop: '죠', past: '죠', exist: '죠', will: null, do: '하죠', become: '되죠' },
@@ -52,7 +53,7 @@ const shift = (form, rate, keepBang = false) => (t, r) => endings(t, (stem, p, i
 // '요.' 의 문장부호만 바꿈
 const punct = (to, rate, from = /^\.?$/) => (t, r) => endings(t, (stem, p, i) => (from.test(p) && r(i) < rate ? `${stem}요${to}` : undefined));
 // 해요 → 해용 (애교)
-const yong = (rate) => (t, r) => endings(t, (stem, p, i) => (!p.includes('?') && stem && r(i) < rate ? `${stem}용${p}` : undefined));
+const yong = (rate) => (t, r) => endings(t, (stem, p, i) => (!p.includes('?') && stem && !NOUN_YO.has(stem) && r(i) < rate ? `${stem}용${p}` : undefined));
 // 줄 앞 입버릇 / 줄 끝 꼬리표 (한 줄에 한 번)
 const lead = (words, rate, test = () => true) => (t, r) => (r(90) < rate && t.length > 10 && /^[가-힣'"‘“{]/.test(t) && !/^[가-힣]{1,3}[,!…]/.test(t) && test(t) ? words[r(91) % words.length] + t : t);
 // 물음표·이모지로 끝나는 줄에는 꼬리표를 붙이지 않음
@@ -63,14 +64,20 @@ const ifTier = (max, fn) => (t, r, tier) => (tier <= max ? fn(t, r) : t);
 
 // ---------- 반말: 해요체 → 해체 (한 대사 전체를 바꿈, 반쯤 섞이지 않게) ----------
 const BAN_END = /([가-힣]*)요(?=[.!?~…♪,]|\s*$|\s*\p{Extended_Pictographic})/gu;
-const NOUN_YO = new Set(['필', '중', '주', '수', '월', '화', '목', '금', '토', '일', '가', '동']);   // 필요·중요·주요… 는 낱말이라 그대로
+const NOUN_YO = new Set(['필', '중', '주', '수', '월', '화', '목', '금', '토', '일', '동']);   // 필요·중요·주요… 는 낱말이라 그대로
 const SE = { 주세: '줘', 하세: '해', 보세: '봐', 오세: '와', 가세: '가', 드세: '먹어', 쉬세: '쉬어', 마세: '마', 어떠세: '어때', 계세: '있어', 주무세: '자', 넣으세: '넣어', 들으세: '들어', 알려주세: '알려줘', 챙기세: '챙겨', 하시: '해' };
 // 반말 줄에서는 나를 낮추는 말도 같이 바꿈 (제가 → 내가, 드릴게 → 줄게)
 const BAN_WORDS = [[/(^|[\s'"(])제가/g, '$1내가'], [/(^|[\s'"(])저(도|는|한테|랑|만)(?=[\s,.!?]|$)/g, '$1나$2'], [/(^|[\s'"(])저희/g, '$1우리'], [/(^|[\s'"(])제 /g, '$1내 '],
-  [/그쵸/g, '그치'], [/(^|[\s'"])네([,!.])/g, '$1응$2'], [/말씀드릴게/g, '말해 줄게'], [/말씀드려/g, '말해'], [/드릴게/g, '줄게'], [/드려(?=[\s.!?~]|$)/g, '줘']];
+  [/안녕하세요/g, '안녕'], [/말씀하/g, '말하'], [/말씀해/g, '말해'], [/말씀드릴게/g, '말해 줄게'], [/말씀드려/g, '말해'], [/말씀/g, '말'], [/감사합니다/g, '고마워'], [/감사해요/g, '고마워'], [/감사했습니다/g, '고마웠어'], [/드시던/g, '먹던'],
+  [/주셔서/g, '줘서'], [/주셨/g, '줬'], [/주신/g, '준'], [/주시/g, '주'], [/하셨/g, '했'], [/하실/g, '할'], [/하신/g, '한'], [/하시/g, '하'], [/오셨/g, '왔'], [/오신/g, '온'], [/오시/g, '오'], [/보시(?=[기는던면])/g, '보'], [/보시죠/g, '보자'], [/계셔/g, '있어'], [/계시/g, '있'],
+  [/그쵸/g, '그치'], [/(^|[\s'"])네([,!.])/g, '$1응$2'], [/드릴게/g, '줄게'], [/드려(?=[\s.!?~]|$)/g, '줘']];
+// 다 바꾼 뒤에도 존댓말이 남으면(…습니다, …세요, 높임 '시') 섞이지 않게 원래 대사를 그대로 씀 → null
+const POLITE = /니다(?![가-힣])|십시오|십니까|습니까|셨|셔[요서]|으시|[가-힣]세요|께서|여쭤|뵙/;
+// 입버릇도 반말 줄에서는 반말로
+const BAN_HABIT = [['신기하죠?', '신기하지?'], ['그거 아세요?', '그거 알아?'], ['있잖아요,', '있잖아,'], ['핵심은요,', '핵심은,']];
 function toBanmal(text) {
   for (const [re, to] of BAN_WORDS) text = text.replace(re, to);
-  return text.replace(BAN_END, (m, stem) => {
+  const out = text.replace(BAN_END, (m, stem) => {
     if (!stem || NOUN_YO.has(stem)) return m;
     if (stem.endsWith('이에')) return stem.slice(0, -2) + '이야';
     if (stem.endsWith('니에')) return stem.slice(0, -2) + '니야';          // 아니에요 → 아니야
@@ -82,6 +89,8 @@ function toBanmal(text) {
     }
     return stem;                                                           // 있어요 → 있어, 할게요 → 할게, 까요? → 까?
   });
+  const done = out.replace(/죠(?=[.!?~…♪,]|\s*$|\s*\p{Extended_Pictographic})/gu, '지');   // 하죠 → 하지
+  return POLITE.test(done) ? null : done;
 }
 // 반말 확률(%): 직원 말투의 기본값 + 호감도 한 단계마다 +12. 0이면 '매우 친근'부터만
 const BANMAL = { chief: 0, assist: 10, mail: 15, calendar: 20, alerts: 20, tasks: 15, project: 10, minutes: 0, commute: 30, route: 30, money: 10, bills: 5,
@@ -131,9 +140,10 @@ export function voice(id, text) {
   const seed = hash(id + '|' + text), r = (i) => hash(seed + ':' + i) % 100;
   let tier = 0; try { tier = tierOf(id); } catch { /* 호감도 없으면 사무적 */ }
   let out = text;
-  const ban = r(70) < banRate(id, tier);
-  if (ban) out = toBanmal(out);
+  const casual = r(70) < banRate(id, tier) ? toBanmal(out) : null, ban = casual !== null;
+  if (ban) out = casual;
   for (const f of v.rules) out = f(out, r, ban ? Math.max(tier, 2) : tier);   // 반말 줄에는 합쇼체를 섞지 않음
+  if (ban) for (const [a, b] of BAN_HABIT) out = out.replace(a, b);
   if (out.includes('사장님') && r(80) < OPPA_RATE[tier]) out = oppa(out);
   return out.replace(/\s{2,}/g, ' ').trim() || text;
 }

@@ -1,5 +1,5 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-const CACHE = 'office-9497f3c';
+const CACHE = 'office-55e0607';
 // 사진 오려 내기 도구(약 30MB): 처음 쓸 때 한 번 받아 두고 배포해도 지우지 않음. vision/ 파일을 바꾸면 이 이름도 올릴 것
 const VISION = 'vision-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'maps.js', 'talk.js', 'bond.js', 'voice.js', 'version.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'cutout.js', 'zip.js', 'manifest.webmanifest',
