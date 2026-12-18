@@ -36,7 +36,7 @@ export async function api(action, extra = {}) {
 // ---------- 데이터 동기화 (사진은 기기에만 두고 올리지 않음) ----------
 const withoutPhotos = (d) => ({
   ...d,
-  agentProfiles: Object.fromEntries(Object.entries(d.agentProfiles || {}).map(([k, v]) => [k, { ...v, photo: undefined, cutout: undefined, week: undefined }])),
+  agentProfiles: Object.fromEntries(Object.entries(d.agentProfiles || {}).map(([k, v]) => [k, { ...v, photo: undefined, cutout: undefined, week: undefined, anime: undefined }])),
 });
 // 여러 기기(PC·폰)를 같이 켜 두어도 오래된 기기가 새 내용을 덮어쓰지 않도록,
 // 마지막으로 맞춘 서버 시각(lastSynced)보다 서버가 더 새로우면 올리기 전에 서버 내용을 먼저 받는다.

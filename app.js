@@ -3,7 +3,7 @@ import { $, $$, esc, uid, ymd, hhmm, rand, pick, toast, notice, state, ctx, load
 import { loadDev } from './dev.js';
 import { loadPending } from './expense.js';
 import { loadHealth } from './health.js';
-import { AGENTS, DEPTS, agentById, profile, dayPhoto, photosHidden, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather, editable, editBtn, bindEdit, resetEdit } from './agents.js';
+import { AGENTS, DEPTS, agentById, profile, dayPhoto, photosHidden, photoStyle, picSet, editSet, countPics, avatarHTML, statusOf, badgeOf, moodOf, placeOf, RENDER, isOverdue, sortItems, dialogueFor, briefLine, autoWeather, editable, editBtn, bindEdit, resetEdit } from './agents.js';
 import { computeAlarms, applyAck, offsetLabel, DEFAULT_SETTINGS, localTzOffset } from './alarms.js';
 import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
@@ -111,17 +111,17 @@ function renderPanelHead(a, editing) {
     <div class="grow edit-fields"><input class="field" id="name-in" maxlength="10" value="${esc(p.name)}" />
       <div class="inline"><button class="btn btn-small btn-primary" id="name-save">저장</button>
       ${photosHidden() ? '' : '<label class="btn btn-small btn-ghost">기본 사진 바꾸기<input type="file" accept="image/*" id="photo-in" hidden /></label>'}
-      <button class="btn btn-small btn-ghost" id="photo-del" ${state.data.agentProfiles[a.id]?.photo && !photosHidden() ? '' : 'hidden'}>기본 사진 삭제</button>
+      <button class="btn btn-small btn-ghost" id="photo-del" ${editSet(a.id).photo && !photosHidden() ? '' : 'hidden'}>기본 사진 삭제</button>
       <button class="btn btn-small btn-ghost" id="edit-cancel">취소</button></div>
-      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">요일별 사진 (누르면 크게 보여요. 흐린 칸은 가진 사진으로 자동으로 채운 요일이에요)</div>
-        <div class="week-slots">${DOW.map((d, i) => { const pr = state.data.agentProfiles[a.id] || {}, w = pr.week?.[i], src = dayPhoto(pr, i)?.photo, cls = `wslot${i === new Date().getDay() ? ' today' : ''}`;
+      ${photosHidden() ? '<div class="s muted">🙈 직원 사진을 숨기는 중이에요. 사진을 바꾸려면 설정에서 숨김을 해제하세요.</div>' : `<div class="week-ph"><div class="s muted">${photoStyle() === 'anime' ? '🎨 애니' : '📷 실사'} 요일별 사진 (누르면 크게 보여요. 흐린 칸은 가진 사진으로 자동으로 채운 요일이에요)</div>
+        <div class="week-slots">${DOW.map((d, i) => { const pr = editSet(a.id), w = pr.week?.[i], src = dayPhoto(pr, i)?.photo, cls = `wslot${i === new Date().getDay() ? ' today' : ''}`;
           return src ? `<div class="${cls}"><button class="wpic" data-view="${i}" aria-label="${d}요일 사진 크게 보기"><img class="${w ? '' : 'auto'}" src="${src}" alt="" /></button><b>${d}</b></div>`
             : `<div class="${cls}"><label class="wpic"><span>+</span><input type="file" accept="image/*" data-wk="${i}" hidden /></label><b>${d}</b></div>`; }).join('')}</div></div>`}</div>`;
-  const prof = () => (state.data.agentProfiles[a.id] ||= {});
+  const prof = () => (state.data.agentProfiles[a.id] ||= {}), pset = () => editSet(a.id);
   if ($('#photo-in')) $('#photo-in').onchange = async (e) => {
-    if (await putPhoto(e.target.files[0], '사진을 바꿨어요', (pic) => { const p = prof(); delete p.cutout; Object.assign(p, pic); })) renderPanelHead(a, true);
+    if (await putPhoto(e.target.files[0], '사진을 바꿨어요', (pic) => { const p = pset(); delete p.cutout; Object.assign(p, pic); })) renderPanelHead(a, true);
   };
-  $('#photo-del').onclick = () => { delete prof().photo; delete prof().cutout; savePhotos(); save(); refresh(); renderPanelHead(a, true); };
+  $('#photo-del').onclick = () => { delete pset().photo; delete pset().cutout; savePhotos(); save(); refresh(); renderPanelHead(a, true); };
   $$('[data-wk]', head).forEach((inp) => inp.onchange = async (e) => { if (await setDayPhoto(a, +inp.dataset.wk, e.target.files[0])) renderPanelHead(a, true); });
   $$('[data-view]', head).forEach((b) => b.onclick = () => viewPhoto(a, +b.dataset.view));
   $('#name-save').onclick = () => {
@@ -130,7 +130,7 @@ function renderPanelHead(a, editing) {
   };
   $('#edit-cancel').onclick = () => renderPanelHead(a, false);
 }
-const setDayPhoto = (a, day, f) => putPhoto(f, `${DOW[day]}요일 사진을 넣었어요`, (pic) => { ((state.data.agentProfiles[a.id] ||= {}).week ||= {})[day] = pic; });
+const setDayPhoto = (a, day, f) => putPhoto(f, `${DOW[day]}요일 사진을 넣었어요`, (pic) => { (editSet(a.id).week ||= {})[day] = pic; });
 // 사진 넣기: 배경을 지우고 인물만 같은 크기로 맞춰 저장 (cutout.js, 기기 안에서만 계산). 안 되면 원본을 줄여서 그대로 넣음
 let cutting = false;
 async function putPhoto(f, done, put) {
@@ -152,11 +152,57 @@ async function putPhoto(f, done, put) {
   } catch { toast('이 이미지는 열 수 없어요'); return false; }
   finally { cutting = false; b.remove(); }
 }
+// 애니 사진 여러 장 한꺼번에 (무작위): 직원마다 기본 사진 1장씩, 남는 사진은 무작위 직원의 빈 요일에.
+// 기존 애니 사진은 새로 바꿈. 저장 공간이 모자라면 기본 사진만 넣고, 그래도 안 되면 원래대로 되돌림
+async function bulkAnime(list) {
+  const files = [...list].filter((f) => f.type.startsWith('image/'));
+  if (!files.length || cutting) return;
+  const had = AGENTS.some((a) => state.data.agentProfiles[a.id]?.anime);
+  if (had && !confirm(`지금 있는 애니 사진을 모두 바꾸고 ${files.length}장을 무작위로 넣을까요?`)) return;
+  const mix = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  mix(files);
+  const ids = mix(AGENTS.map((a) => a.id)), used = {};
+  const plan = files.map((f, i) => {
+    if (i < ids.length) return { id: ids[i], day: null, f };
+    const open = ids.filter((id) => (used[id] ||= []).length < 7);
+    if (!open.length) return null;
+    const id = open[Math.floor(Math.random() * open.length)], days = [0, 1, 2, 3, 4, 5, 6].filter((d) => !used[id].includes(d));
+    const day = days[Math.floor(Math.random() * days.length)]; used[id].push(day);
+    return { id, day, f };
+  }).filter(Boolean);
+  cutting = true;
+  const b = document.createElement('div'); b.className = 'photo-busy'; b.setAttribute('role', 'status');
+  b.innerHTML = '<div class="spin"></div><b>애니 사진 넣는 중…</b><span id="bulk-n"></span>';
+  document.body.appendChild(b);
+  const before = JSON.stringify(state.data.agentProfiles);
+  try {
+    for (const [i, x] of plan.entries()) {
+      $('#bulk-n').textContent = `${i + 1} / ${plan.length} · 이 기기 안에서만 처리해요`;
+      try { x.pic = await (await import('./cutout.js')).cutPerson(x.f); } catch { x.pic = null; }
+      if (!x.pic) { try { x.pic = { photo: await resizePhoto(x.f) }; if (/png|webp/.test(x.f.type)) x.pic.cutout = await resizeCutout(x.f); } catch { x.pic = null; } }
+    }
+    const apply = (withWeek) => {
+      for (const a of AGENTS) { const pr = state.data.agentProfiles[a.id]; if (pr) delete pr.anime; }
+      for (const x of plan) {
+        if (!x.pic || (x.day != null && !withWeek)) continue;
+        const s = ((state.data.agentProfiles[x.id] ||= {}).anime ||= {});
+        if (x.day == null) Object.assign(s, x.pic); else (s.week ||= {})[x.day] = x.pic;
+      }
+      return savePhotos();
+    };
+    const n = plan.filter((x) => x.pic).length;
+    if (apply(true)) notice(`애니 사진 ${n}장을 직원들에게 무작위로 넣었어요`);
+    else if (apply(false)) notice('저장 공간이 부족해서 직원마다 기본 사진 1장씩만 넣었어요');
+    else { state.data.agentProfiles = JSON.parse(before); savePhotos(); return toast('저장 공간이 부족해서 애니 사진을 넣지 못했어요'); }
+    localStorage.setItem('photoStyle', 'anime');
+    save(); refresh(); rerenderPanel(); openSettings();
+  } finally { cutting = false; b.remove(); }
+}
 // 사진 크게 보기: 요일을 넘겨 보고, 바꾸기·지우기는 여기 버튼으로만 (사진을 눌러도 갤러리가 바로 열리지 않음)
 const closePhoto = () => $('#photo-view')?.remove();
 function viewPhoto(a, day) {
   closePhoto();
-  const pr = state.data.agentProfiles[a.id] || {}, own = !!pr.week?.[day], pic = dayPhoto(pr, day), src = pic?.photo || pic?.cutout;
+  const pr = picSet(state.data.agentProfiles[a.id]), own = !!pr.week?.[day], pic = dayPhoto(pr, day), src = pic?.photo || pic?.cutout;
   if (!src) return;
   const el = document.createElement('div');
   el.id = 'photo-view'; el.className = 'photo-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${profile(a).name} 사진`);
@@ -484,8 +530,12 @@ function stTabHTML(tab, s, perm, u) {
     <div class="say">직원 사진은 서버에 올리지 않고 <b>이 기기에만</b> 저장돼요. 다른 기기(폰↔PC)로 옮길 때는 파일로 내보내서 가져오세요.</div>
     <div class="inline"><button class="btn btn-small" id="ph-export">📤 사진 내보내기</button>
       <button class="btn btn-small" id="ph-import">📥 사진 가져오기</button>
-      <span class="muted">${Object.values(state.data.agentProfiles).filter((v) => v?.photo || v?.cutout).length}명 사진 있음</span>
+      <span class="muted">실사 ${countPics('real')}명 · 애니 ${countPics('anime')}명</span>
       <input type="file" id="ph-file" accept=".json,application/json" hidden /></div>
+    <label class="lbl">사진 스타일</label>
+    <div class="chips st-style"><button class="chip ${photoStyle() === 'real' ? 'on' : ''}" data-style="real">📷 실사</button><button class="chip ${photoStyle() === 'anime' ? 'on' : ''}" data-style="anime">🎨 애니</button></div>
+    <div class="inline"><label class="btn btn-small">🎲 애니 사진 여러 장 무작위로 넣기<input type="file" id="anime-bulk" accept="image/*" multiple hidden /></label></div>
+    <div class="say">애니로 바꾼 뒤 직원 정보창의 <b>✎ 이름·사진</b>에서 넣는 사진은 애니 사진으로 따로 저장돼요. 애니 사진이 없는 직원은 실사로 보여요. (이 기기만)</div>
     <label class="lbl">사진·호감도 표시</label>
     <div class="inline"><button class="btn btn-small${photosHidden() ? ' btn-primary' : ''}" id="ph-hide">${photosHidden() ? '🙂 직원 사진 보이기' : '🙈 직원 사진 숨기기'}</button>
       <span class="muted">${photosHidden() ? '지금 사진과 호감도를 숨기는 중이에요 (이 기기만)' : '누르면 이 기기에서 사진 대신 도트 캐릭터로, 호감도도 안 보여요'}</span></div>`;
@@ -516,13 +566,19 @@ function openSettings(tab = stTab) {
   const lo = $('#st-logout'); if (lo) lo.onclick = () => $('#btn-logout').click();
   const bk = $('#st-backup'); if (bk) bk.onclick = () => $('#btn-export').click();
   const ins = $('#st-install'); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; openSettings(); };
+  if ($('#anime-bulk')) $('#anime-bulk').onchange = (e) => bulkAnime(e.target.files);
+  $$('[data-style]', body).forEach((b) => b.onclick = () => {
+    if (b.dataset.style === photoStyle()) return;
+    if (b.dataset.style === 'anime') localStorage.setItem('photoStyle', 'anime'); else localStorage.removeItem('photoStyle');
+    refresh(); rerenderPanel(); openSettings(); notice(b.dataset.style === 'anime' ? '직원 사진을 애니로 보여 줘요' : '직원 사진을 실사로 보여 줘요');
+  });
   if ($('#ph-hide')) $('#ph-hide').onclick = () => {
     const on = !photosHidden(); on ? localStorage.setItem('hidePhotos', '1') : localStorage.removeItem('hidePhotos');
     refresh(); rerenderPanel(); openSettings(); notice(on ? '직원 사진과 호감도를 숨겼어요' : '직원 사진과 호감도를 다시 보여 줘요');
   };
   // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
   if ($('#ph-export')) $('#ph-export').onclick = () => {
-    const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout || v?.week).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }) }]));
+    const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout || v?.week || v?.anime).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }), ...(v.anime && { anime: v.anime }) }]));
     if (!Object.keys(out).length) return toast('이 기기에 사진이 없어요');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = `비서실-직원사진-${ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -536,10 +592,15 @@ function openSettings(tab = stTab) {
       let n = 0;
       for (const [k, v] of Object.entries(data)) {
         if (!agentById(k) || !v) continue;
-        const p = (state.data.agentProfiles[k] ||= {});
-        if (ok(v.photo)) p.photo = v.photo; if (ok(v.cutout)) p.cutout = v.cutout;
-        if (v.week && typeof v.week === 'object') for (const [d, w] of Object.entries(v.week)) if (/^[0-6]$/.test(d) && w && (ok(w.photo) || ok(w.cutout))) (p.week ||= {})[d] = { ...(ok(w.photo) && { photo: w.photo }), ...(ok(w.cutout) && { cutout: w.cutout }) };
-        if (ok(v.photo) || ok(v.cutout) || v.week) n++;
+        const root = (state.data.agentProfiles[k] ||= {});
+        const take = (p, v) => {
+          if (ok(v.photo)) p.photo = v.photo; if (ok(v.cutout)) p.cutout = v.cutout;
+          if (v.week && typeof v.week === 'object') for (const [d, w] of Object.entries(v.week)) if (/^[0-6]$/.test(d) && w && (ok(w.photo) || ok(w.cutout))) (p.week ||= {})[d] = { ...(ok(w.photo) && { photo: w.photo }), ...(ok(w.cutout) && { cutout: w.cutout }) };
+          return ok(v.photo) || ok(v.cutout) || !!v.week;
+        };
+        let got = take(root, v);
+        if (v.anime && typeof v.anime === 'object') got = take((root.anime ||= {}), v.anime) || got;
+        if (got) n++;
       }
       if (!n) return toast('사진 파일이 아니에요');
       if (!savePhotos()) { state.data.agentProfiles = JSON.parse(before); return toast('저장 공간이 부족해서 사진을 넣지 못했어요'); }

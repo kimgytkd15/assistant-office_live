@@ -437,6 +437,14 @@ export function dialogueFor(a, name) {
 // 요일별 사진(week[0~6], 0=일)이 있으면 그날은 그 사진. 배경 없는 사진(cutout)이 없으면 대화창은 도트 캐릭터로
 // 설정의 '직원 사진 숨기기' (이 기기에만 적용) — 켜면 어디서나 사진 대신 도트 캐릭터
 export const photosHidden = () => localStorage.getItem('hidePhotos') === '1';
+// 설정의 '사진 스타일' 실사 ↔ 애니 (이 기기에만 적용). 애니 사진은 프로필의 anime 세트에 따로 저장
+export const photoStyle = () => (localStorage.getItem('photoStyle') === 'anime' ? 'anime' : 'real');
+const hasPics = (s) => !!(s && (s.photo || s.cutout || Object.values(s.week || {}).some((w) => w?.photo || w?.cutout)));
+// 화면에 보일 세트: 애니 모드인데 그 직원 애니 사진이 하나도 없으면 실사로 대신
+export const picSet = (pr) => (photoStyle() === 'anime' && hasPics(pr?.anime) ? pr.anime : (pr || {}));
+// 사진을 넣고 지울 세트: 지금 스타일 그대로
+export const editSet = (id) => { const pr = (state.data.agentProfiles[id] ||= {}); return photoStyle() === 'anime' ? (pr.anime ||= {}) : pr; };
+export const countPics = (style) => Object.values(state.data.agentProfiles).filter((v) => hasPics(style === 'anime' ? v?.anime : { photo: v?.photo, cutout: v?.cutout, week: v?.week })).length;
 // 그 요일에 보일 사진. 직접 넣은 요일 사진이 없으면 가진 사진(기본 → 요일 사진)을 월요일부터 차례로 돌려 씀 (복사하지 않아 저장 공간을 더 쓰지 않음)
 export function dayPhoto(pr, day) {
   const own = pr.week?.[day]; if (own) return own;
@@ -444,7 +452,7 @@ export function dayPhoto(pr, day) {
   return pool.length > 1 ? pool[((day + 6) % 7) % pool.length] : pool[0];
 }
 export const profile = (a) => {
-  const pr = state.data.agentProfiles[a.id] || {}, w = dayPhoto(pr, new Date().getDay());
+  const raw = state.data.agentProfiles[a.id] || {}, pr = { ...picSet(raw), name: raw.name }, w = dayPhoto(pr, new Date().getDay());
   if (photosHidden()) return { name: pr.name || a.name, photo: '', cutout: '' };
   return { name: pr.name || a.name, photo: w?.photo || pr.photo || '', cutout: w?.photo || w?.cutout ? (w.cutout || '') : (pr.cutout || '') };
 };

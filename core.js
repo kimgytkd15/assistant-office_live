@@ -73,7 +73,7 @@ const storeKey = () => `office:${state.user?.email || 'demo'}`;
 // 직원 사진은 따로 저장하고 사진을 바꿀 때만 씀.
 // (한 곳에 같이 저장하면, 예전에 열어 둔 다른 탭이 동기화하면서 옛 사진으로 덮어써 새 사진이 사라짐)
 const photoKey = () => `${storeKey()}:photos`;
-const isPhoto = (k) => k === 'photo' || k === 'cutout' || k === 'week';
+const isPhoto = (k) => k === 'photo' || k === 'cutout' || k === 'week' || k === 'anime';   // anime = { photo, cutout, week } 애니 사진 세트
 const pickProfiles = (ps, want) => Object.fromEntries(Object.entries(ps || {}).map(([id, v]) => [id, Object.fromEntries(Object.entries(v || {}).filter(([k, x]) => x && isPhoto(k) === want))]).filter(([, v]) => Object.keys(v).length));
 const withPhotos = (ps, photos) => { const out = pickProfiles(ps, false); for (const [id, v] of Object.entries(photos || {})) out[id] = { ...(out[id] || {}), ...v }; return out; };
 const writeMain = (d) => localStorage.setItem(storeKey(), JSON.stringify({ ...d, agentProfiles: pickProfiles(d.agentProfiles, false) }));
