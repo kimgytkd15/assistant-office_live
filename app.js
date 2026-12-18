@@ -9,6 +9,7 @@ import * as cloud from './cloud.js';
 import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
 import { touchBond, applyDecay, heartsHTML, onBondChange, bondHidden } from './bond.js';
+import { voice } from './voice.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -25,7 +26,7 @@ function buildOffice() {
   $('#office').appendChild(b);
 }
 const paintAgents = () => {}; // 지도가 매 프레임 이름을 다시 그림
-const say = (id, text, ms) => office?.say(id, text, ms);
+const say = (id, text, ms) => office?.say(id, voice(id, text), ms);   // 직원마다 말투를 다르게
 
 // 폰에서 아래 카드를 누르면 사무실(대화창)이 보이도록 맨 위로 스크롤
 function toOffice() {
@@ -264,7 +265,7 @@ function showDialog(id) {
 function typeLine() {
   const el = $('#vn'), t = $('.vn-text', el), line = dlg.script[dlg.i];
   speaker(line.id); if (dlg.kind !== 'talk') office?.select(line.id);
-  dlg.full = line.text; let n = 0; t.textContent = '';
+  dlg.full = voice(line.id, line.text); let n = 0; t.textContent = '';
   $('.vn-actions', el).hidden = true; $('.vn-next', el).hidden = true; $('.vn-choices', el).hidden = true;
   if (dlg.kind === 'alert') showAlertActs(el);
   if (dlg.kind === 'talk' && !line.choices) showTalkActs(el);   // 직원 대화는 첫 줄부터 버튼을 보여 줌

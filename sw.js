@@ -1,8 +1,8 @@
 // 서비스 워커: 오프라인 앱 셸 + 알림/푸시 처리
-const CACHE = 'office-249170d';
+const CACHE = 'office-c1bf071';
 // 사진 오려 내기 도구(약 30MB): 처음 쓸 때 한 번 받아 두고 배포해도 지우지 않음. vision/ 파일을 바꾸면 이 이름도 올릴 것
 const VISION = 'vision-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'maps.js', 'talk.js', 'bond.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'cutout.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'agents.js', 'dev.js', 'expense.js', 'health.js', 'maps.js', 'talk.js', 'bond.js', 'voice.js', 'alarms.js', 'cloud.js', 'office.js', 'config.js', 'cutout.js', 'manifest.webmanifest',
   'icons/bisasil-192.png', 'icons/bisasil-512.png', 'icons/bisasil-maskable-512.png', 'icons/apple-touch-180.png', 'icons/badge-72.png'];
 
 self.addEventListener('install', (e) => {
@@ -28,9 +28,12 @@ self.addEventListener('fetch', (e) => {
 });
 
 // 서버 푸시: { title, body, tag, url, ack?: { url, token } }
-// 알림 아래 버튼: 확인 = 앱을 열지 않고 체크, 닫기 = 그냥 닫기. 알림 본문을 누르면 앱이 열림
+// 알림 아래 버튼: 확인 = 앱을 열지 않고 체크(알림은 그대로 두고 '확인했어요'로 바뀜), 닫기 = 그냥 닫기. 알림 본문을 누르면 앱이 열림
 const ACTIONS = [{ action: 'ok', title: '확인' }, { action: 'close', title: '닫기' }];
-const show = (title, body, tag, data) => self.registration.showNotification(title, { body, tag, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', actions: ACTIONS, data });
+const show = (title, body, tag, data, more = {}) => self.registration.showNotification(title, { body, tag, icon: 'icons/bisasil-192.png', badge: 'icons/badge-72.png', actions: ACTIONS, data, ...more });
+// 확인이 끝난 알림: 같은 자리(같은 tag)에서 소리·진동 없이 '✅ 확인했어요'로 바꾸고 닫기 버튼만 남김
+const done = (n) => show(n.title, '✅ 확인했어요' + (n.body && !n.body.startsWith('✅') ? ' · ' + n.body : ''), n.tag, { ...(n.data || {}), acked: true },
+  { actions: [{ action: 'close', title: '닫기' }], silent: true, renotify: false });
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json(); } catch { d = { title: '비서실', body: e.data && e.data.text() }; }
   e.waitUntil(show(d.title || '비서실', d.body || '', d.tag, { url: d.url || './', ack: d.ack }));
@@ -45,17 +48,20 @@ async function acknowledge(n) {
   if (d.ack) {   // 서버가 보낸 알림: 서버에 바로 체크하고, 열려 있는 앱에는 새로 받으라고 알림
     let ok = false, gone = false;
     try { const r = await fetch(d.ack.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: d.ack.token }) }); ok = r.ok; gone = r.status === 404; } catch { /* 인터넷 끊김 */ }
-    if (ok) return (await windows()).forEach((c) => c.postMessage({ type: 'acked' }));
+    if (ok) { (await windows()).forEach((c) => c.postMessage({ type: 'acked' })); return done(n); }
     if (gone) return show('확인 기한이 지난 알림이에요', '앱에서 직접 체크해 주세요.', n.tag, { url: d.url });
     return show(n.title, '⚠️ 저장하지 못했어요. 인터넷 연결을 보고 확인을 다시 눌러 주세요.', n.tag, d);
   }
   if (d.id) {    // 앱이 직접 띄운 알림(서버 푸시를 안 쓰는 기기): 열려 있는 앱이 체크
-    const cs = await windows(); if (cs.length) return cs[0].postMessage({ type: 'ack', id: d.id });
+    const cs = await windows(); if (cs.length) { cs[0].postMessage({ type: 'ack', id: d.id }); return done(n); }
+    n.close();
     return self.clients.openWindow('./?ack=' + encodeURIComponent(d.id));
   }
 }
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
+  const n = e.notification;
+  if (e.action === 'ok') return e.waitUntil(n.data?.acked ? Promise.resolve() : acknowledge(n));   // 알림은 닫지 않음
+  n.close();
   if (e.action === 'close') return;
-  e.waitUntil(e.action === 'ok' ? acknowledge(e.notification) : openApp(e.notification.data?.url || './'));
+  e.waitUntil(openApp(n.data?.url || './'));
 });
