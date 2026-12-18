@@ -10,6 +10,7 @@ import { createOffice, spritePortrait, BOSS_LOOK, DOW } from './office.js';
 import { createTalk, bondLine } from './talk.js';
 import { touchBond, applyDecay, heartsHTML, onBondChange, bondHidden } from './bond.js';
 import { voice } from './voice.js';
+import { APP_VERSION, VERSION_LOG } from './version.js';
 
 let pushOn = false; // 이 기기가 서버 푸시를 받는 중이면 앱 안에서는 시스템 알림을 중복으로 띄우지 않음
 const mobile = () => matchMedia('(max-width: 760px)').matches;
@@ -420,15 +421,35 @@ $('#btn-clear-done').onclick = () => {
 };
 
 // ================= 설정 =================
-function openSettings() {
-  const s = { ...DEFAULT_SETTINGS, ...state.data.settings };
-  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  const u = state.user || {};
-  $('#settings-body').innerHTML = `
+// 왼쪽 탭(계정·보안·알림·출퇴근·근무요일·직원·정보) + 탭마다 아래쪽 저장 버튼.
+// 고친 값은 탭을 옮겨 다녀도 draft에 남아 있고, 저장은 그 탭의 항목만 반영. 바꾼 게 없으면 저장 버튼이 꺼져 있음
+const ST_TABS = [['account', '👤', '계정'], ['security', '🔒', '보안'], ['alarm', '🔔', '알림'], ['commute', '🕘', '출퇴근'], ['days', '📅', '근무요일'], ['staff', '👥', '직원'], ['about', 'ℹ️', '정보']];
+const ST_KEYS = { alarm: ['alarmOffsets'], commute: ['briefing', 'workStart', 'workEnd', 'leaveReminder', 'home', 'office'], days: ['workdays'] };
+let stTab = 'account', stDraft = null;
+const stSaved = () => ({ ...DEFAULT_SETTINGS, ...state.data.settings });
+const stDirty = (tab) => (ST_KEYS[tab] || []).some((k) => JSON.stringify(stDraft[k]) !== JSON.stringify(stSaved()[k]));
+function stSaveBtn(tab) {
+  const has = !!ST_KEYS[tab], dirty = has && stDirty(tab);
+  return `<div class="st-save"><span class="muted">${!has ? '이 탭은 바로 적용돼서 저장할 항목이 없어요' : dirty ? '바뀐 내용이 있어요' : '저장된 상태예요'}</span>
+    <button class="btn btn-primary" id="st-save" ${dirty ? '' : 'disabled'}>저장</button></div>`;
+}
+function stTabHTML(tab, s, perm, u) {
+  if (tab === 'account') return `
     <h4>계정</h4>
     <div class="account">${u.picture ? `<img class="avatar" src="${esc(u.picture)}" alt="" />` : `<span class="avatar avatar-txt">${esc((u.name || u.email || '데모')[0])}</span>`}
-      <div class="grow"><b>${esc(state.mode === 'demo' ? '데모 모드' : (u.name || ''))}</b><div class="muted">${esc(state.mode === 'demo' ? '로그인하지 않고 둘러보는 중' : (u.email || ''))}</div></div>
-      ${installEvt ? '<button class="btn btn-small" id="st-install">📲 앱 설치</button>' : ''}</div>
+      <div class="grow"><b>${esc(state.mode === 'demo' ? '데모 모드' : (u.name || ''))}</b><div class="muted">${esc(state.mode === 'demo' ? '로그인하지 않고 둘러보는 중' : (u.email || ''))}</div></div></div>
+    <div class="inline">${installEvt ? '<button class="btn btn-small" id="st-install">📲 앱 설치</button>' : ''}
+      <button class="btn btn-small" id="st-logout">${state.mode === 'demo' ? '처음 화면으로' : '로그아웃'}</button></div>`;
+  if (tab === 'security') return `
+    <h4>보안</h4>
+    <div class="say">${state.mode === 'google' ? '🔐 Google 계정으로 로그인해 <b>본인만</b> 볼 수 있어요.' : '🔓 데모 모드예요. 데이터는 <b>이 기기 브라우저에만</b> 저장돼요.'}</div>
+    <label class="lbl">Google 권한</label>
+    <ul class="st-facts"><li>✉️ Gmail — <b>읽기 전용</b> (메일을 보내거나 지우지 않아요)</li><li>📅 캘린더 — <b>읽기 전용</b> (일정을 만들거나 바꾸지 않아요)</li></ul>
+    <label class="lbl">데이터 저장 위치</label>
+    <ul class="st-facts"><li>할 일·설정·기록 — ${state.mode === 'google' ? '내 계정 서버(본인만 접근) + 이 기기' : '이 기기만'}</li><li>직원 사진 — 서버에 올리지 않고 <b>이 기기에만</b></li><li>사장실 대화·호감도 — 외부로 보내지 않음</li></ul>
+    <label class="lbl">백업</label>
+    <div class="inline"><button class="btn btn-small" id="st-backup">💾 데이터 백업 파일 받기</button><span class="muted">다른 사람에게 보내지 마세요</span></div>`;
+  if (tab === 'alarm') return `
     <h4>알림</h4>
     ${state.mode === 'google' ? `
     <div class="say">${pushOn ? '📲 이 기기로 <b>폰 푸시</b>를 받고 있어요. 앱을 닫아도 서버가 캘린더를 확인해 알려 드려요.'
@@ -440,52 +461,86 @@ function openSettings() {
     <div class="inline">${perm === 'default' ? '<button class="btn btn-primary btn-small" id="perm">알림 허용하기</button>' : ''}
       <button class="btn btn-small" id="test-noti">테스트 알림</button></div>`}
     <label class="lbl">일정 기본 알림 시점</label>
-    <div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${s.alarmOffsets.includes(o) ? 'on' : ''}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>
+    <div class="chips">${[60, 10, 0].map((o) => `<button class="chip ${stDraft.alarmOffsets.includes(o) ? 'on' : ''}" data-off="${o}">🔔 ${offsetLabel(o)}</button>`).join('')}</div>
+    <label class="lbl">오늘 예정된 알림</label>
+    <ul class="row-list">${computeAlarms(state.data, state.events).map((a) => `<li class="${a.at < Date.now() ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
+  if (tab === 'commute') return `
     <h4>출퇴근</h4>
     <div class="grid2">
-      <label class="lbl">아침 브리핑<input class="field" type="time" id="st-briefing" value="${s.briefing}" /></label>
-      <label class="lbl">출근 예정<input class="field" type="time" id="st-start" value="${s.workStart}" /></label>
-      <label class="lbl">퇴근 예정<input class="field" type="time" id="st-end" value="${s.workEnd}" /></label>
-      <label class="lbl">퇴근 정리 알림<select class="field" id="st-leave">${[15, 30, 60].map((m) => `<option value="${m}" ${s.leaveReminder === m ? 'selected' : ''}>${m}분 전</option>`).join('')}</select></label>
+      <label class="lbl">아침 브리핑<input class="field" type="time" data-st="briefing" value="${stDraft.briefing}" /></label>
+      <label class="lbl">출근 예정<input class="field" type="time" data-st="workStart" value="${stDraft.workStart}" /></label>
+      <label class="lbl">퇴근 예정<input class="field" type="time" data-st="workEnd" value="${stDraft.workEnd}" /></label>
+      <label class="lbl">퇴근 정리 알림<select class="field" data-st="leaveReminder" data-num>${[15, 30, 60].map((m) => `<option value="${m}" ${stDraft.leaveReminder === m ? 'selected' : ''}>${m}분 전</option>`).join('')}</select></label>
     </div>
-    <label class="lbl">근무 요일</label>
-    <div class="chips">${'일월화수목금토'.split('').map((d, i) => `<button class="chip ${s.workdays.includes(i) ? 'on' : ''}" data-wd="${i}">${d}</button>`).join('')}</div>
-    <label class="lbl">집 주소 (길 안내용)<input class="field" id="st-home" value="${esc(s.home)}" placeholder="예: 서울 마포구 ..." /></label>
-    <label class="lbl">회사 주소<input class="field" id="st-office" value="${esc(s.office)}" placeholder="예: 서울 강남구 ..." /></label>
-    <div class="inline end"><button class="btn btn-primary" id="st-save">저장</button></div>
-    <h4>직원 사진</h4>
+    <label class="lbl">집 주소 (길 안내용)<input class="field" data-st="home" value="${esc(stDraft.home)}" placeholder="예: 서울 마포구 ..." /></label>
+    <label class="lbl">회사 주소<input class="field" data-st="office" value="${esc(stDraft.office)}" placeholder="예: 서울 강남구 ..." /></label>`;
+  if (tab === 'days') return `
+    <h4>근무요일</h4>
+    <div class="say">근무요일에만 아침 브리핑·출근 기록·퇴근 정리 알림이 동작해요.</div>
+    <div class="chips st-days">${'일월화수목금토'.split('').map((d, i) => `<button class="chip ${stDraft.workdays.includes(i) ? 'on' : ''}" data-wd="${i}">${d}</button>`).join('')}</div>`;
+  if (tab === 'staff') return `
+    <h4>직원</h4>
+    <label class="lbl">직원 사진</label>
     <div class="say">직원 사진은 서버에 올리지 않고 <b>이 기기에만</b> 저장돼요. 다른 기기(폰↔PC)로 옮길 때는 파일로 내보내서 가져오세요.</div>
     <div class="inline"><button class="btn btn-small" id="ph-export">📤 사진 내보내기</button>
       <button class="btn btn-small" id="ph-import">📥 사진 가져오기</button>
       <span class="muted">${Object.values(state.data.agentProfiles).filter((v) => v?.photo || v?.cutout).length}명 사진 있음</span>
       <input type="file" id="ph-file" accept=".json,application/json" hidden /></div>
+    <label class="lbl">사진·호감도 표시</label>
     <div class="inline"><button class="btn btn-small${photosHidden() ? ' btn-primary' : ''}" id="ph-hide">${photosHidden() ? '🙂 직원 사진 보이기' : '🙈 직원 사진 숨기기'}</button>
-      <span class="muted">${photosHidden() ? '지금 사진과 호감도를 숨기는 중이에요 (이 기기만)' : '누르면 이 기기에서 사진 대신 도트 캐릭터로, 호감도도 안 보여요'}</span></div>
-    <h4>오늘 예정된 알림</h4>
-    <ul class="row-list">${computeAlarms(state.data, state.events).map((a) => `<li class="${a.at < Date.now() ? 'past' : ''}"><div class="time">${hhmm(a.at)}</div><div class="main"><div class="t">${esc(a.title)}</div><div class="s">${esc(a.body)}</div></div></li>`).join('') || '<li class="empty">없음</li>'}</ul>`;
-  const offs = new Set(s.alarmOffsets), wds = new Set(s.workdays);
-  $$('[data-off]', $('#settings-body')).forEach((b) => b.onclick = () => { const o = +b.dataset.off; offs.has(o) ? offs.delete(o) : offs.add(o); b.classList.toggle('on'); });
-  $$('[data-wd]', $('#settings-body')).forEach((b) => b.onclick = () => { const o = +b.dataset.wd; wds.has(o) ? wds.delete(o) : wds.add(o); b.classList.toggle('on'); });
-  const ins = $('#st-install'); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; openSettings(); };
-  $('#st-save').onclick = () => {
-    state.data.settings = { ...s, alarmOffsets: [...offs].sort((a, b) => b - a), workdays: [...wds].sort(),
-      briefing: $('#st-briefing').value || s.briefing, workStart: $('#st-start').value || s.workStart, workEnd: $('#st-end').value || s.workEnd,
-      leaveReminder: +$('#st-leave').value, home: $('#st-home').value.trim(), office: $('#st-office').value.trim() };
+      <span class="muted">${photosHidden() ? '지금 사진과 호감도를 숨기는 중이에요 (이 기기만)' : '누르면 이 기기에서 사진 대신 도트 캐릭터로, 호감도도 안 보여요'}</span></div>`;
+  return `
+    <h4>정보</h4>
+    <div class="st-ver"><b>비서실</b> <span class="ver">v${APP_VERSION}</span><div class="muted" id="st-build">앱 캐시 확인 중…</div></div>
+    <div class="say">버전 규칙: <b>v주.부.수정</b> — 고친 게 하나면 수정 번호 +1, 기능이 추가되면 부 번호 +1(수정 번호는 001부터), 큰 변화가 있으면 주 번호 +1.</div>
+    <label class="lbl">버전 기록</label>
+    <ul class="row-list st-log">${VERSION_LOG.map((v) => `<li><div class="time">v${esc(v.v)}</div><div class="main"><div class="t">${esc(v.title)}</div><div class="s">${esc(v.date)}${v.notes?.length ? ' · ' + v.notes.map(esc).join(' · ') : ''}</div></div></li>`).join('')}</ul>`;
+}
+function openSettings(tab = stTab) {
+  stTab = tab;
+  if (!stDraft || document.body.dataset.view !== 'settings') stDraft = structuredClone(stSaved());   // 설정을 새로 열면 저장된 값으로 시작
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  const u = state.user || {};
+  const body = $('#settings-body');
+  body.innerHTML = `<div class="st-wrap">
+    <nav class="st-tabs" role="tablist">${ST_TABS.map(([k, ic, t]) => `<button role="tab" class="st-tab${k === tab ? ' on' : ''}${ST_KEYS[k] && stDirty(k) ? ' dirty' : ''}" data-st-tab="${k}" aria-selected="${k === tab}"><span>${ic}</span>${t}</button>`).join('')}</nav>
+    <div class="st-pane" role="tabpanel">${stTabHTML(tab, stSaved(), perm, u)}${stSaveBtn(tab)}</div></div>`;
+  $$('[data-st-tab]', body).forEach((b) => b.onclick = () => { openSettings(b.dataset.stTab); $('.st-pane', body).scrollTop = 0; });
+  const mark = () => { $('#st-save', body).disabled = !stDirty(stTab); $('.st-save .muted', body).textContent = stDirty(stTab) ? '바뀐 내용이 있어요' : '저장된 상태예요'; $(`[data-st-tab="${stTab}"]`, body).classList.toggle('dirty', stDirty(stTab)); };
+  const toggle = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  $$('[data-off]', body).forEach((b) => b.onclick = () => { stDraft.alarmOffsets = toggle(stDraft.alarmOffsets, +b.dataset.off).sort((a, c) => c - a); b.classList.toggle('on'); mark(); });
+  $$('[data-wd]', body).forEach((b) => b.onclick = () => { stDraft.workdays = toggle(stDraft.workdays, +b.dataset.wd).sort(); b.classList.toggle('on'); mark(); });
+  $$('[data-st]', body).forEach((f) => f.oninput = f.onchange = () => { const v = f.value.trim(); stDraft[f.dataset.st] = 'num' in f.dataset ? +v : (v || (f.type === 'time' ? stSaved()[f.dataset.st] : v)); mark(); });
+  const sv = $('#st-save', body); if (sv) sv.onclick = () => {
+    const keys = ST_KEYS[stTab] || []; if (!keys.length) return;
+    state.data.settings = { ...stSaved(), ...Object.fromEntries(keys.map((k) => [k, structuredClone(stDraft[k])])) };
     save(); refresh(); rerenderPanel(); openSettings(); notice('저장되었습니다');
   };
-  $('#ph-hide').onclick = () => {
+  if (tab === 'about') {   // 서비스 워커에게 버전을 물어봄 (예전 버전 SW는 대답이 없음 → 새로 열면 바뀜)
+    const el = $('#st-build'), sw = navigator.serviceWorker?.controller;
+    if (!sw) el.textContent = '서비스 워커 없음 (브라우저에서 바로 실행 중)';
+    else {
+      const ch = new MessageChannel(), t = setTimeout(() => { el.textContent = '서비스 워커: 예전 버전 — 앱을 껐다 켜면 새 버전으로 바뀌어요'; }, 1500);
+      ch.port1.onmessage = (e) => { clearTimeout(t); const v = e.data || {}; el.textContent = `서비스 워커 v${v.version}${v.version !== APP_VERSION ? ' (앱과 다름 — 껐다 켜 주세요)' : ''} · 빌드 ${String(v.cache || '').replace('office-', '')}`; };
+      sw.postMessage({ type: 'version' }, [ch.port2]);
+    }
+  }
+  const lo = $('#st-logout'); if (lo) lo.onclick = () => $('#btn-logout').click();
+  const bk = $('#st-backup'); if (bk) bk.onclick = () => $('#btn-export').click();
+  const ins = $('#st-install'); if (ins) ins.onclick = async () => { installEvt.prompt(); await installEvt.userChoice; installEvt = null; openSettings(); };
+  if ($('#ph-hide')) $('#ph-hide').onclick = () => {
     const on = !photosHidden(); on ? localStorage.setItem('hidePhotos', '1') : localStorage.removeItem('hidePhotos');
     refresh(); rerenderPanel(); openSettings(); notice(on ? '직원 사진과 호감도를 숨겼어요' : '직원 사진과 호감도를 다시 보여 줘요');
   };
   // 직원 사진 파일 내보내기·가져오기 (기기 간 이동용, 서버 거치지 않음)
-  $('#ph-export').onclick = () => {
+  if ($('#ph-export')) $('#ph-export').onclick = () => {
     const out = Object.fromEntries(Object.entries(state.data.agentProfiles).filter(([, v]) => v?.photo || v?.cutout || v?.week).map(([k, v]) => [k, { ...(v.photo && { photo: v.photo }), ...(v.cutout && { cutout: v.cutout }), ...(v.week && { week: v.week }) }]));
     if (!Object.keys(out).length) return toast('이 기기에 사진이 없어요');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = `비서실-직원사진-${ymd()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
-  $('#ph-import').onclick = () => $('#ph-file').click();
-  $('#ph-file').onchange = async (e) => {
+  if ($('#ph-import')) $('#ph-import').onclick = () => $('#ph-file').click();
+  if ($('#ph-file')) $('#ph-file').onchange = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     const before = JSON.stringify(state.data.agentProfiles);
     try {
@@ -510,7 +565,7 @@ function openSettings() {
     openSettings();
   };
   const off = $('#push-off'); if (off) off.onclick = async () => { await cloud.disablePush(); pushOn = false; toast('이 기기 푸시를 껐어요'); openSettings(); };
-  $('#test-noti').onclick = async () => {
+  if ($('#test-noti')) $('#test-noti').onclick = async () => {
     if (pushOn) { // 서버를 거쳐 실제 푸시로 확인
       const r = await cloud.api('test-push');
       return toast(r.sent ? `서버 푸시를 보냈어요 (${r.sent}대)` : `푸시 실패: ${r.error || '구독된 기기 없음'}`);

@@ -470,3 +470,24 @@ li.ed-form { display: flex; flex-direction: column; gap: 6px; padding: 10px !imp
 .photo-busy span { font-size: 14px; opacity: .85; }
 .photo-busy .spin { width: 36px; height: 36px; border: 4px solid rgba(255, 255, 255, .3); border-top-color: #fff; border-radius: 50%; animation: photo-spin .9s linear infinite; }
 @keyframes photo-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 설정: 왼쪽 탭 + 오른쪽 내용 ---------- */
+.settings-view .panel-body#settings-body { padding: 0; overflow: hidden; display: flex; }
+.st-wrap { display: flex; flex: 1; min-height: 0; }
+.st-tabs { flex: none; width: 92px; display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; border-right: 1px solid var(--line); overflow-y: auto; background: var(--surface-2); }
+.st-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 8px 4px; border-radius: 10px; cursor: pointer; position: relative; }
+.st-tab span { font-size: 18px; line-height: 1; }
+.st-tab.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.st-tab.dirty::after { content: ''; position: absolute; top: 6px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger, #d33); }
+.st-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; padding: 12px 14px 0; }
+.st-pane > h4:first-child { margin-top: 0; }
+.st-save { margin-top: auto; position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 0; background: var(--surface); border-top: 1px solid var(--line); }
+.st-save .muted { font-size: 12px; color: var(--muted); margin-right: auto; }
+.st-save .btn[disabled] { opacity: .45; cursor: default; }
+.st-facts { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.st-days .chip { min-width: 40px; min-height: 40px; font-size: 14px; }
+.st-ver { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; }
+.st-ver .ver { font-weight: 600; color: var(--accent); margin-left: 4px; }
+.st-ver .muted { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.st-log .time { width: auto; min-width: 64px; }
+@media (max-width: 420px) { .st-tabs { width: 70px; } .st-tab { font-size: 11px; padding: 7px 2px; } .st-pane { padding: 10px 10px 0; } }
