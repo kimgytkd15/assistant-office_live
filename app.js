@@ -380,11 +380,27 @@ async function alertScene(a) {
     if (dlg.kind === 'briefing') { await new Promise((r) => setTimeout(r, 2000)); alertQueue.unshift(x); continue; }
     endScript(); closeAgent();
     await office?.alertWalk(id);
-    await new Promise((res) => runScript([{ id, text: x.title }, ...(x.body ? [{ id, text: x.body }] : [])], { kind: 'alert', id, alarm: x.id, onEnd: () => { office?.alertEnd(id); res(); } }));
+    const lines = [{ id, text: x.title }, ...(x.body ? [{ id, text: x.body }] : [])];
+    const choices = quickCheck(x.id, id); if (choices) lines[lines.length - 1].choices = choices;
+    await new Promise((res) => runScript(lines, { kind: 'alert', id, alarm: x.id, onEnd: () => { office?.alertEnd(id); res(); } }));
   }
   alertBusy = false;
 }
 
+// 루틴·피부관리 알림은 말풍선 안에서 바로 체크: [✅ 했어요] = 푸시의 '확인'과 같은 체크(applyAck) + 직원의 짧은 반응
+function quickCheck(alarmId, id) {
+  const kind = String(alarmId).split(':')[0];
+  if (kind !== 'rt' && !/^skin-(am|noon|pm)$/.test(kind)) return null;
+  const name = kind === 'rt' ? String(alarmId).slice(3, -11) : '';
+  return [
+    { label: '✅ 했어요', run: () => {
+      endScript(); ackAlarm(alarmId);
+      const r = state.data.routines, all = kind === 'rt' && r.list.length && r.list.every((x) => r.checked.includes(x));
+      say(id, all ? '오늘 루틴 완벽해요! 🌿' : kind === 'rt' ? pick([`'${name}' 체크했어요! 👍`, `좋아요, '${name}' 완료!`, `역시! '${name}' 끝났네요 ✨`]) : pick(['피부관리 체크 완료! ✨', '오늘도 꼼꼼하게! 체크해 뒀어요 🧴', '피부가 고마워할 거예요 ✨']), 2600);
+    } },
+    { label: '나중에', run: () => { endScript(); say(id, pick(['알겠어요, 이따 다시 챙길게요.', '네, 생각나면 꼭 해요!', '괜찮아요, 조금 이따 해요.']), 2200); } },
+  ];
+}
 const rerenderPanel = () => { if (state.selected && !$('#agent-panel').hidden) RENDER[state.selected]($('#panel-body')); };
 
 // ================= 체크리스트 =================
